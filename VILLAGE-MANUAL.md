@@ -71,6 +71,17 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
     their week ends). Ashitaka: 10 good nights. Jack: 14 days in a row without a missed workout. Goblin Slayer: sets
     on 20 days. Jotaro: 400 reps in one week. Saitama: 100+ reps on 10 days. Archer: 100 study hours. Guts: 60 days in
     a row without a missed workout. Kafka: a set after 9 pm on 10 days. Kenshiro: 7 Friday tests in a row.
+- Fourth wave (added 28 Nov 2026, same 29 Nov start): Ben Tennyson (Common); Ikoma, Tatsumi (Uncommon); Baki, Miles,
+  Mob, Roy Mustang, Edward Elric, Inuyasha (Rare); Zoro, Miguel, Ichigo, Tatsuya (Epic); Luffy Gear 5 (Legendary).
+  - Baki: sets 21 days in a row, rest days too. Zoro: 30 days with all three scrolls complete (not in a row).
+    Luffy: 5,000 reps. Miles: a new max on 2 Friday tests in a row. Miguel: 2,099 reps in one calendar month.
+    Ikoma: a set before noon and one after 5 pm on 7 days. Tatsumi: added weight on 8 days. Mob: 100% of the study
+    target 10 study days in a row (days off don't break it). Roy: the whole workout mission done before noon on 8 days.
+    Edward: exactly as many pull-up as dip reps in a day, 5 times. Inuyasha: 200 reps in one day. Ichigo: 15 study
+    hours across 3 days in a row. Ben: 10 sets in one day. Tatsuya: 40 study hours in one Sunday-to-Saturday week.
+  - Long names show a short one on the stage pill (Luffy, Zoro, Mob, Ben, Miguel, Jinwoo, Atem, Jack).
+- Form art is made by `tools/make_guest.py`. Where an effect crosses the outline, a colour rule (`fx`) or a hand-drawn
+  body (`polys`) sends the part outside the body to the aura layer, so it only shows as the day's aura charges.
 - The shop lists the first 11 as Original characters and everything from 28 Nov on as Bonus characters (forms with a
   `from` date), in the skins and in the bounties.
 

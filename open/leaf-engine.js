@@ -975,7 +975,7 @@ const TRANSFORMS = [
   {id:'isagi', name:'Yoichi Isagi', world:'Blue Lock', color:'#3f8cff', mission:'Ego', hint:'Devour your shadow. Four weeks running.', need:'Beat your shadow clone 4 weeks in a row', goal:4, unit:'weeks in a row'},
   {id:'gojo', name:'Satoru Gojo', world:'Jujutsu Kaisen', color:'#6fd3ff', mission:'Limitless', hint:'The strongest studies the most. One month.', need:'150 hours of study in one calendar month', goal:150, unit:'hours in your best month'},
   {id:'tobi', name:'Tobi', world:'Naruto Shippuden', color:'#a98bd6', mission:'Back From the Dead', hint:'Nobody is watching.', need:'After a streak breaks, rebuild it to 21 days', goal:21, unit:'days rebuilt'},
-  {id:'jinwoo', name:'Sung Jinwoo', world:'Solo Leveling', color:'#8a5cff', mission:'The Daily Quest', hint:'Daily Quest. Do not fail. Thirty days.', need:'30 days in a row with every scroll complete: workout, study and sleep', goal:30, unit:'days in a row'},
+  {id:'jinwoo', name:'Sung Jinwoo', short:'Jinwoo', world:'Solo Leveling', color:'#8a5cff', mission:'The Daily Quest', hint:'Daily Quest. Do not fail. Thirty days.', need:'30 days in a row with every scroll complete: workout, study and sleep', goal:30, unit:'days in a row'},
   /* the second wave: their missions count only from TF_WAVE2, so none of them unlocks or pays a bounty for the past */
   {id:'thorfinn', name:'Thorfinn', world:'Vinland Saga', color:'#9fb6c8', mission:'I Have No Enemies', hint:'No sword. Just honest work, day after day.', need:'Complete 12 workout missions (rest days don\'t count), counted from 29 November', goal:12, unit:'missions done', from:'2026-11-29'},
   {id:'gabimaru', name:'Gabimaru the Hollow', world:"Hell's Paradise", color:'#ffb38a', mission:'Before Dawn', hint:'A shinobi trains before the world wakes.', need:'Log 3 sets before 9 in the morning on 12 different days, counted from 29 November', goal:12, unit:'early mornings', from:'2026-11-29'},
@@ -986,16 +986,31 @@ const TRANSFORMS = [
   {id:'goku', name:'Goku', world:'Dragon Ball', color:'#c9d6ff', mission:'Ultra Instinct', hint:'Surpass your limits. Then surpass them again.', need:'Raise both your pull-up and dip max 5 reps above your best before 29 November', goal:5, unit:'reps above your old best (the weaker of the two)', from:'2026-11-29'},
   {id:'deku', name:'Izuku Midoriya', world:'My Hero Academia', color:'#2fbf6a', mission:'Plus Ultra', hint:'Go beyond the plan. Then go beyond it again.', need:'Log 8 or more sets on 8 groove days, counted from 29 November', goal:8, unit:'groove days with 8+ sets', from:'2026-11-29'},
   {id:'david', name:'David Martinez', world:'Cyberpunk: Edgerunners', color:'#c6ff3d', mission:'Sandevistan', hint:'Five sets before the clock even notices.', need:'Log 5 sets within 30 minutes on 6 different days, counted from 29 November', goal:6, unit:'days', from:'2026-11-29'},
-  {id:'atem', name:'Pharaoh Atem', world:'Yu-Gi-Oh!', color:'#9b6bff', mission:'Heart of the Cards', hint:'Trust the quests the week deals you.', need:'Finish 6 side quests (a week counts once it ends), counted from 29 November', goal:6, unit:'side quests', from:'2026-11-29'},
+  {id:'atem', name:'Pharaoh Atem', short:'Atem', world:'Yu-Gi-Oh!', color:'#9b6bff', mission:'Heart of the Cards', hint:'Trust the quests the week deals you.', need:'Finish 6 side quests (a week counts once it ends), counted from 29 November', goal:6, unit:'side quests', from:'2026-11-29'},
   {id:'ashitaka', name:'Ashitaka', world:'Princess Mononoke', color:'#7c5cc4', mission:'Eyes Unclouded', hint:'Rest well, and see with eyes unclouded.', need:'10 good nights (not in a row), counted from 29 November', goal:10, unit:'good nights', from:'2026-11-29'},
-  {id:'jack', name:'Samurai Jack', world:'Samurai Jack', color:'#e8edf2', mission:'The Long Road Back', hint:'Fourteen days. Not one step missed.', need:'14 days in a row without a missed workout mission (rest days count), counted from 29 November', goal:14, unit:'days in a row', from:'2026-11-29'},
+  {id:'jack', name:'Samurai Jack', short:'Jack', world:'Samurai Jack', color:'#e8edf2', mission:'The Long Road Back', hint:'Fourteen days. Not one step missed.', need:'14 days in a row without a missed workout mission (rest days count), counted from 29 November', goal:14, unit:'days in a row', from:'2026-11-29'},
   {id:'goblinslayer', name:'Goblin Slayer', world:'Goblin Slayer', color:'#b3262e', mission:'Clear the Nest', hint:'Every day. Every single one.', need:'Log sets on 20 different days, counted from 29 November', goal:20, unit:'training days', from:'2026-11-29'},
   {id:'jotaro', name:'Jotaro Kujo', world:"JoJo's Bizarre Adventure", color:'#8a5cff', mission:'Ora Ora Ora', hint:'A rush of reps in a single week.', need:'Log 400 reps in one Sunday-to-Saturday week, counted from 29 November', goal:400, unit:'reps in your best week', from:'2026-11-29'},
   {id:'saitama', name:'Saitama', world:'One Punch Man', color:'#ffd23f', mission:'One Hundred a Day', hint:'Every single day. Even when it gets boring.', need:'Log 100 reps or more on 10 different days, counted from 29 November', goal:10, unit:'100-rep days', from:'2026-11-29'},
   {id:'archer', name:'Archer', world:'Fate/stay night', color:'#c0392b', mission:'Unlimited Blade Works', hint:'I am the bone of my sword. A hundred hours forged.', need:'Study 100 hours, counted from 29 November', goal:100, unit:'hours', from:'2026-11-29'},
   {id:'guts', name:'Guts', world:'Berserk', color:'#a3242b', mission:'The Struggler', hint:'Keep struggling. Sixty days without falling.', need:'60 days in a row without a missed workout mission (rest days count), counted from 29 November', goal:60, unit:'days in a row', from:'2026-11-29'},
   {id:'kafka', name:'Kafka Hibino', world:'Kaiju No. 8', color:'#29d3e6', mission:'Night Shift', hint:'After the day job, the real training starts.', need:'Log a set after 9 at night on 10 different days, counted from 29 November', goal:10, unit:'late nights', from:'2026-11-29'},
-  {id:'kenshiro', name:'Kenshiro', world:'Fist of the North Star', color:'#8fb8ff', mission:'Seven Stars', hint:'Seven tests. Seven scars. Not one skipped.', need:'Complete 7 Friday tests in a row, counted from 29 November', goal:7, unit:'tests in a row', from:'2026-11-29'}
+  {id:'kenshiro', name:'Kenshiro', world:'Fist of the North Star', color:'#8fb8ff', mission:'Seven Stars', hint:'Seven tests. Seven scars. Not one skipped.', need:'Complete 7 Friday tests in a row, counted from 29 November', goal:7, unit:'tests in a row', from:'2026-11-29'},
+  /* the fourth wave (same start, 29 Nov 2026) */
+  {id:'baki', name:'Baki Hanma', world:'Baki', color:'#ff7046', mission:'The Strongest Creature', hint:'No day off. Not even one.', need:'Log sets 21 days in a row (rest days too), counted from 29 November', goal:21, unit:'days in a row', from:'2026-11-29'},
+  {id:'zoro', name:'Roronoa Zoro', short:'Zoro', world:'One Piece', color:'#3fbf6a', mission:'Three-Sword Style', hint:'Three swords. Three scrolls. Thirty days.', need:'30 days (not in a row) with the Workout, Study and Sleep Scrolls all complete, counted from 29 November', goal:30, unit:'three-scroll days', from:'2026-11-29'},
+  {id:'luffy', name:'Monkey D. Luffy', short:'Luffy', world:'One Piece', color:'#f4f4ff', mission:'Drums of Liberation', hint:'Ba-dum. Ba-dum. Five thousand beats.', need:'Log 5,000 reps, counted from 29 November', goal:5000, unit:'reps since 29 Nov', from:'2026-11-29'},
+  {id:'miles', name:'Miles Morales', world:'Spider-Man: Into the Spider-Verse', color:'#ff2d4a', mission:'Leap of Faith', hint:'Jump. Then jump again the next time.', need:'Set a new max on 2 Friday tests in a row, counted from 29 November', goal:2, unit:'tests in a row with a new max', from:'2026-11-29'},
+  {id:'miguel', name:"Miguel O'Hara", short:'Miguel', world:'Spider-Man: Across the Spider-Verse', color:'#3d6bff', mission:'Year 2099', hint:'One month. Two thousand ninety-nine.', need:'Log 2,099 reps in one calendar month, counted from 29 November', goal:2099, unit:'reps in your best month', from:'2026-11-29'},
+  {id:'ikoma', name:'Ikoma', world:'Kabaneri of the Iron Fortress', color:'#5aa8ff', mission:'Iron Heart', hint:'The engine runs at dawn and again at dusk.', need:'Log a set before noon and another after 5 in the evening on 7 different days, counted from 29 November', goal:7, unit:'dawn-and-dusk days', from:'2026-11-29'},
+  {id:'tatsumi', name:'Tatsumi', world:'Akame ga Kill!', color:'#f2e6c4', mission:'Incursio', hint:'The armor grows heavier as its wearer grows.', need:'Train with added weight on 8 different days, counted from 29 November', goal:8, unit:'weighted days', from:'2026-11-29'},
+  {id:'mob', name:'Shigeo Kageyama', short:'Mob', world:'Mob Psycho 100', color:'#ff7ad9', mission:'100%', hint:'Fill the meter. Ten days without spilling.', need:'Reach 100% of the study target 10 study days in a row (days off don\'t break it), counted from 29 November', goal:10, unit:'days in a row', from:'2026-11-29'},
+  {id:'roy', name:'Roy Mustang', world:'Fullmetal Alchemist: Brotherhood', color:'#ff6a1f', mission:'Snap', hint:'Snap. Done before lunch.', need:'Finish the whole workout mission before noon on 8 days, counted from 29 November', goal:8, unit:'missions before noon', from:'2026-11-29'},
+  {id:'edward', name:'Edward Elric', world:'Fullmetal Alchemist: Brotherhood', color:'#b8d4ff', mission:'Equivalent Exchange', hint:'To gain something, give something of equal value.', need:'Log exactly as many pull-up reps as dip reps in a day, on 5 days, counted from 29 November', goal:5, unit:'balanced days', from:'2026-11-29'},
+  {id:'inuyasha', name:'Inuyasha', world:'Inuyasha', color:'#ffcf4a', mission:'Wind Scar', hint:'Find the scar in the wind. Two hundred strikes in a day.', need:'Log 200 reps or more in a single day, counted from 29 November', goal:200, unit:'reps on your best day', from:'2026-11-29'},
+  {id:'ichigo', name:'Ichigo Kurosaki', world:'Bleach', color:'#e0263a', mission:'Bankai in Three Days', hint:'Ten years of training. Three days.', need:'Study 15 hours across 3 days in a row, counted from 29 November', goal:15, unit:'hours in your best 3 days', from:'2026-11-29'},
+  {id:'ben10', name:'Ben Tennyson', short:'Ben', world:'Ben 10', color:'#5dff6a', mission:"It's Hero Time", hint:'Ten on the dial.', need:'Log 10 sets in a single day, counted from 29 November', goal:10, unit:'sets on your best day', from:'2026-11-29'},
+  {id:'tatsuya', name:'Tatsuya Shiba', world:'The Irregular at Magic High School', color:'#bfe3ff', mission:'The Irregular', hint:'Rated the lowest. Out-study everyone anyway.', need:'Study 40 hours in one Sunday-to-Saturday week, counted from 29 November', goal:40, unit:'hours in your best week', from:'2026-11-29'}
 ];
 const TF_WAVE2 = '2026-11-29';
 function transforms(C){
@@ -1112,6 +1127,36 @@ function transforms(C){
     if(end < C.today){ atem += n; if(atem >= 6) set('atem', end); } else atemNow = n;
   }
   prog.atem = atem + atemNow;
+  /* ---- fourth wave (same start) ---- */
+  { const dayMap = {}; C.days.forEach(r => { if(after(r.date)) dayMap[r.date] = r; });
+    const exReps = (r, ex) => (r.sets || []).filter(x => x.ex === ex).reduce((m, x) => m + (x.reps || 0), 0);
+    let bak = 0, zor = 0, lu = 0, ik = 0, tat = 0, roy = 0, ed = 0, inu = 0, ben = 0, mil = 0;
+    const mon = {};
+    for(let d = F, g = 0; d <= C.today && g < 4000; d = addDays(d, 1), g++){
+      const r = dayMap[d], sets = (r && r.sets) || [], reps = sets.reduce((m, x) => m + (x.reps || 0), 0);
+      if(sets.length){ bak++; if(bak >= 21) set('baki', d); } else if(d < C.today) bak = 0;
+      if(join([W(d), Sx(d), L(d)]) === 'ok'){ zor++; if(zor >= 30) set('zoro', d); }
+      lu += reps; if(lu >= 5000) set('luffy', d);
+      const m = monthOf(d); mon[m] = (mon[m] || 0) + reps; if(mon[m] >= 2099) set('miguel', d);
+      const hrs = sets.map(hourOf).filter(h => h !== null);
+      if(hrs.some(h => h < 12) && hrs.some(h => h >= 17)){ ik++; if(ik >= 7) set('ikoma', d); }
+      if(sets.some(x => kgOf(x) > 0)){ tat++; if(tat >= 8) set('tatsumi', d); }
+      if(r && r.status === 'done' && r.plan.type !== 'rest' && hrs.length && hrs.length === sets.length && hrs.every(h => h < 12)){ roy++; if(roy >= 8) set('roy', d); }
+      const pu = r ? exReps(r, 'pullups') : 0; if(pu > 0 && pu === exReps(r, 'dips')){ ed++; if(ed >= 5) set('edward', d); }
+      inu = Math.max(inu, reps); if(reps >= 200) set('inuyasha', d);
+      ben = Math.max(ben, sets.length); if(sets.length >= 10) set('ben10', d);
+      if(r && r.plan.type === 'test'){ if(prDays.has(d)){ mil++; if(mil >= 2) set('miles', d); } else if(r.status === 'done' || r.status === 'missed') mil = 0; }
+    }
+    prog.baki = bak; prog.zoro = zor; prog.luffy = lu; prog.miguel = Object.values(mon).reduce((a, b) => Math.max(a, b), 0);
+    prog.ikoma = ik; prog.tatsumi = tat; prog.roy = roy; prog.edward = ed; prog.inuyasha = inu; prog.ben10 = ben; prog.miles = mil;
+    /* study: Mob (100% runs), Ichigo (best 3 days in a row), Tatsuya (best week) */
+    const sm = {}; let mob = 0, wk = {};
+    C.study.list.forEach(r => { if(!after(r.date)) return; sm[r.date] = r.mins || 0; const w = weekStart(r.date); wk[w] = (wk[w] || 0) + (r.mins || 0); if(wk[w] >= 40 * 60) set('tatsuya', r.date);
+      if(!r.tgt || r.tgt.off || r.status === 'rest' || r.status === 'exam' || r.status === 'shield' || r.status === 'scroll') return;
+      if(r.mins >= r.tgt.full){ mob++; if(mob >= 10) set('mob', r.date); } else if(r.date !== C.today) mob = 0; });
+    let ich = 0; Object.keys(sm).forEach(d => { const t = sm[d] + (sm[addDays(d, -1)] || 0) + (sm[addDays(d, -2)] || 0); ich = Math.max(ich, t); if(t >= 15 * 60) set('ichigo', d); });
+    prog.mob = mob; prog.ichigo = Math.floor(ich / 60); prog.tatsuya = Math.floor(Object.values(wk).reduce((a, b) => Math.max(a, b), 0) / 60);
+  }
   const out = TRANSFORMS.map(t => Object.assign({}, t, {date:got[t.id] || null, n:got[t.id] ? t.goal : Math.min(t.goal, prog[t.id] || 0)}));
   Object.defineProperty(C, '_tf', {value:out, enumerable:false});
   return out;
@@ -1132,7 +1177,8 @@ const RARITY = {
 };
 const RARITY_OF = {ayanokoji:'common', isagi:'common', gon:'uncommon', tanjiro:'uncommon', kirito:'rare', eren:'rare', kaneki:'rare', lelouch:'epic', gojo:'epic', tobi:'legendary', jinwoo:'legendary',
   thorfinn:'uncommon', gabimaru:'rare', zuko:'rare', invincible:'rare', aang:'epic', vegeta:'epic', goku:'legendary',
-  deku:'rare', david:'rare', atem:'rare', ashitaka:'uncommon', jack:'uncommon', goblinslayer:'uncommon', jotaro:'epic', saitama:'epic', archer:'rare', guts:'legendary', kafka:'rare', kenshiro:'epic'};
+  deku:'rare', david:'rare', atem:'rare', ashitaka:'uncommon', jack:'uncommon', goblinslayer:'uncommon', jotaro:'epic', saitama:'epic', archer:'rare', guts:'legendary', kafka:'rare', kenshiro:'epic',
+  baki:'rare', zoro:'epic', luffy:'legendary', miles:'rare', miguel:'epic', ikoma:'uncommon', tatsumi:'uncommon', mob:'rare', roy:'rare', edward:'rare', inuyasha:'rare', ichigo:'epic', ben10:'common', tatsuya:'epic'};
 const SHOP_IDS = Object.assign({}, ...Object.keys(RARITY_OF).map(id => ({[id]:1})));
 /* one form a week is 20% off: "Tsunade's pick", chosen in turn from the forms not owned yet */
 function shopPick(C, owned){

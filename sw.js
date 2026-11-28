@@ -3,7 +3,7 @@
    The app page itself is always checked online first, so updates show up the next time you open it.
    It also shows the senseis' reminders when the sync Worker pushes one (see the end of this file).
    Bump VERSION whenever files change. */
-const VERSION = '5e87367e2d';
+const VERSION = '956ffbe04b';
 const CACHE = 'leaf-' + VERSION;
 const CINE_CACHE = 'leaf-cine';  /* rank-up scenes: kept across versions, filled ahead of each promotion */
 const FONT_CACHE = 'leaf-fonts';
@@ -34,20 +34,16 @@ const FILES = [
  "media/e72ce34a5db7454f91710c3f1731f89b.mp4",
  "media/fb4f2ca55fffb735fc8fab1a38b273b1.mp4",
  "ranks/academy-cut-v2.webp",
- "ranks/academy-cut.webp",
  "ranks/academy-face.jpg",
  "ranks/academy.jpg",
  "ranks/anbu-face.jpg",
  "ranks/anbu.jpg",
- "ranks/chunin-cut.webp",
  "ranks/chunin-face.jpg",
  "ranks/chunin.jpg",
- "ranks/genin-cut.webp",
  "ranks/genin-face.jpg",
  "ranks/genin.jpg",
  "ranks/hokage-face.jpg",
  "ranks/hokage.jpg",
- "ranks/jonin-cut.webp",
  "ranks/jonin-face.jpg",
  "ranks/jonin.jpg",
  "ranks/kage-face.jpg",
@@ -57,10 +53,8 @@ const FILES = [
  "ranks/sannin-face.jpg",
  "ranks/sannin.jpg",
  "ranks/six-paths-cut-v2.webp",
- "ranks/six-paths-cut.webp",
  "ranks/six-paths-face.jpg",
  "ranks/six-paths.jpg",
- "ranks/special-jonin-cut.webp",
  "ranks/special-jonin-face.jpg",
  "ranks/special-jonin.jpg",
  "ranks/tailed-beast-face.jpg",
@@ -75,7 +69,6 @@ const FILES = [
  "ranks/byakugan.jpg",
  "ranks/comeback-face.jpg",
  "ranks/comeback.jpg",
- "ranks/genin-cut-v2.webp",
  "ranks/susanoo-face.jpg",
  "ranks/susanoo.jpg",
  "media/comeback.jpg",

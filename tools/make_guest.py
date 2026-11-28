@@ -40,9 +40,48 @@ def head_box(m):
     side = int(round(.184 * figh)); top = int(round(hy + .06 * side)); left = int(round(hx - side / 2))
     return left, top, side
 
-HAND = {  # body outlines drawn by hand where an effect wraps around the figure (Zuko's fire dragon)
+HAND = {  # hand fixes where the segmenter takes an effect for part of the body
   'zuko': {'head': (875, 660)},
-  'jotaro': {'head': (895, 190)}}
+  'jotaro': {'head': (895, 190)},
+  # polys: the body drawn by hand (everything outside goes to the aura)
+  'ichigo': {'head': (888, 105), 'polys': [
+      [(720,204),(800,110),(900,100),(1000,130),(1060,200),(1060,350),(1030,440),(1080,500),(1160,600),(1210,780),(1255,1060),(1295,1220),(1300,1400),(1220,1420),(1240,1500),(1330,1700),(1400,1830),(1450,1960),(1440,2080),(1420,2160),(1380,2200),(1330,2260),(1320,2330),(1330,2410),(1240,2420),(1100,2380),(1030,2330),(980,2200),(860,2180),(720,2200),(690,2300),(640,2400),(600,2470),(540,2490),(500,2440),(510,2330),(470,2260),(420,2180),(300,2150),(180,2050),(150,1960),(230,1880),(300,1750),(400,1560),(470,1420),(500,1330),(490,1190),(510,850),(560,700),(610,610),(690,560),(760,480),(730,400),(700,300)],
+      [(560,1270),(700,1280),(1665,1785),(1655,1822),(700,1345),(540,1335)],
+      [(345,1190),(410,1190),(415,1535),(345,1535)]], 'clear': [([(330,1180),(430,1180),(430,1545),(330,1545)], '(mx>120)'), ([(380,550),(840,550),(840,1420),(380,1420)], '(mx>130)&(sat<.14)')]},
+  'tatsumi': {'polys': [[(385,0),(1696,0),(1696,2528),(330,2528),(345,2250),(395,1800),(405,1300),(385,900)]]},
+  # fx: colour of an effect that crosses the outline; the parts of it outside the body go to the aura
+  'roy': {'fx': '(R>200)&(B<150)&((R-B)>110)&(sat>.5)'},
+  'ben10': {'fx': '(G>190)&(R>95)&((G-B)>40)'},
+  'inuyasha': {'fx': '(R>200)&(G>150)&(B<150)&(sat>.3)&((R-B)>90)'},
+  'zoro': {'fx': '(R>160)&(G<100)&(B<110)&(sat>.5)'},
+  'gon': {'fx': '(G>195)&(R>80)&((G-B)>60)&((G-R)>40)'},
+  'tanjiro': {'fx': '(R>200)&(B<150)&((R-B)>110)&(sat>.5)'},
+  'jack': {'fx': '(R>170)&(G<90)&(B<100)&(sat>.6)'},
+  'gojo': {'fx': '(B>170)&((B-R)>60)&(sat>.4)'}}
+
+def trim_fx(m, a, rule):
+    """Keep an effect only where it lies over the body: find the body without the effect colour, close it into an outline,
+    and drop the effect (and its thin ink lines) outside that outline."""
+    R, G, B = a[..., 0], a[..., 1], a[..., 2]; mx = a.max(axis=2); sat = (mx - a.min(axis=2)) / np.maximum(mx, 1)
+    fx = ndimage.binary_dilation(eval(rule), iterations=2)
+    body = ndimage.binary_opening((m > .5) & ~fx, iterations=3)
+    lab, n = ndimage.label(body)
+    if n > 1:
+        sizes = ndimage.sum(np.ones_like(m), lab, range(1, n + 1)); keep = np.zeros(n + 1, bool); keep[1:] = sizes >= sizes.max() * .02
+        body = keep[lab]
+    D = 140                                   # an effect pixel counts as over the body when body lies on both sides of it
+    def near(b, axis, rev):
+        c = np.cumsum(np.flip(b, axis) if rev else b, axis=axis, dtype=np.int32)
+        sh = np.zeros_like(c); idx = [slice(None)] * 2
+        idx[axis] = slice(D, None); src = [slice(None)] * 2; src[axis] = slice(None, -D)
+        sh[tuple(idx)] = c[tuple(src)]
+        prev = np.zeros_like(c); idx[axis] = slice(1, None); src[axis] = slice(None, -1); prev[tuple(idx)] = c[tuple(src)]
+        r = (prev - sh) > 0
+        return np.flip(r, axis) if rev else r
+    inside = (near(body, 1, False) & near(body, 1, True)) | (near(body, 0, False) & near(body, 0, True))
+    hull = ndimage.binary_fill_holes(ndimage.binary_closing(body | (inside & (m > .5)), iterations=4))
+    hull = ndimage.binary_dilation(hull, iterations=3)
+    return m * ndimage.gaussian_filter(hull.astype(np.float32), 1.5)
 
 def hand_mask(shape, polys):
     from PIL import ImageDraw
@@ -55,8 +94,12 @@ def build(fid, src):
     bg = np.median(np.concatenate([a[:20, :20].reshape(-1, 3), a[:20, -20:].reshape(-1, 3), a[-20:, :20].reshape(-1, 3), a[-20:, -20:].reshape(-1, 3)]), axis=0)
     m = figure_mask(im)
     hd = HAND.get(fid)
+    if hd and hd.get('fx'): m = trim_fx(m, a, hd['fx'])
     if hd and hd.get('polys'):
         m = m * hand_mask(m.shape, hd['polys'])
+        for poly, rule in hd.get('clear', []):                 # inside this area drop pixels of this kind (glow behind a chain)
+            R, G, B = a[..., 0], a[..., 1], a[..., 2]; mx = a.max(axis=2); sat = (mx - a.min(axis=2)) / np.maximum(mx, 1)
+            m = m * (1 - ((hand_mask(m.shape, [poly]) > .5) & ndimage.binary_dilation(eval(rule), iterations=1)))
         if hd.get('fire'):
             R, G, B = a[..., 0], a[..., 1], a[..., 2]
             fire = (R > 215) & (B < 110) & (R - G > 25)
@@ -72,6 +115,17 @@ def build(fid, src):
         if n > 1:
             sizes = ndimage.sum(np.ones_like(m), lab, range(1, n + 1)); keep = np.zeros(n + 1, bool); keep[1:] = sizes >= sizes.max() * .01
             m = m * ndimage.binary_dilation(keep[lab], iterations=2)
+    # holes inside the figure that are not background (a checker square, a coat tail the segmenter missed) belong to it
+    on = m > .5; holes = ndimage.binary_fill_holes(on) & ~on
+    lab, n = ndimage.label(holes); filled = 0
+    if n:
+        far = np.abs(a - bg).max(axis=2) > 28; mx = a.max(axis=2); sat = (mx - a.min(axis=2)) / np.maximum(mx, 1)
+        for i, sl in enumerate(ndimage.find_objects(lab), 1):
+            part = lab[sl] == i; sz = part.sum()
+            # solid colour only (cloth, a checker square): never a pale glow showing through a gap
+            if sz < on.sum() * .015 and far[sl][part].mean() > .6 and (sat[sl][part].mean() > .3 or mx[sl][part].mean() < 150):
+                m[sl][part] = np.maximum(m[sl][part], ndimage.gaussian_filter(part.astype(np.float32), 1)[part]); filled += sz
+    if filled: print(fid, 'filled', filled, flush=True)
     ys, xs = np.where(m > .5); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
     w, h = x1 - x0, y1 - y0
     # cut: the figure with a soft edge
