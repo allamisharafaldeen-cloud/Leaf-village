@@ -1023,7 +1023,7 @@ const TRANSFORMS = [
 ];
 /* forms Sharaf adds himself through the new-characters/ folder: tools/add_characters.py rewrites the next line (keep it
    one line). Each has a `kind` from CUSTOM_KINDS, its own goal, rarity and shelf, and counts from the day after it was added. */
-const CUSTOM_FORMS = []; // CUSTOM-FORMS
+const CUSTOM_FORMS = [{"id": "madara", "name": "Madara Uchiha", "world": "Naruto Shippuden", "color": "#abc7fe", "mission": "Wake Up to Reality", "hint": "In this world, wherever there is light, there are also shadows.", "need": "Earn 15,000 XP, counted from 30 November", "goal": 15000, "unit": "XP", "from": "2026-11-30", "kind": "xp", "rarity": "legendary", "shelf": "bonus", "short": "Madara"}, {"id": "yuta", "name": "Yuta Okkotsu", "world": "Jujutsu Kaisen 0", "color": "#baa3fe", "mission": "Special Grade", "hint": "Rika lends you her strength. Earn it, day after day.", "need": "Reach the full study target on 25 days, counted from 30 November", "goal": 25, "unit": "days", "from": "2026-11-30", "kind": "study-full-days", "rarity": "epic", "shelf": "bonus", "short": "Yuta"}]; // CUSTOM-FORMS
 const CUSTOM_KINDS = {
   'reps':           {need:'Log {n} reps', unit:'reps'},
   'reps-one-day':   {need:'Log {n} reps or more in a single day', unit:'reps on your best day'},
