@@ -767,6 +767,38 @@ test('weekly quests: one Ninja card holds the sensei challenges and the side que
   noErrors();
 });
 
+test('Tsunade\'s shop: three tabs, character filters, the chosen Original shelf, and bounties closest-to-done first', async () => {
+  const B = await fresh('shop');
+  await closeScenes(B);
+  await B.tab('ninja');
+  const card = B.page.locator('#tf-card');
+  assert.deepEqual(await card.locator('[role="tab"]').allTextContents(), ['Characters', 'Scrolls & items', 'Bounties']);
+  const vis = async id => !(await B.page.locator('#shop-' + id).evaluate(el => el.hidden));
+  assert.deepEqual([await vis('chars'), await vis('items'), await vis('bounties')], [true, false, false], 'characters first');
+  const shelf = async n => card.locator('#shop-chars .shop-grid').nth(n).locator('[data-shop]').evaluateAll(els => els.map(e => e.dataset.shop));
+  const orig = await shelf(0), bonus = await shelf(1);
+  assert.equal(orig.length, 16); assert.equal(orig.length + bonus.length, 44);
+  for(const id of ['miguel', 'miles', 'aang', 'invincible', 'inuyasha', 'kenshiro', 'gojo', 'ayanokoji']) assert.ok(orig.includes(id), id + ' on the Original shelf');
+  for(const id of ['tobi', 'thorfinn', 'baki', 'luffy']) assert.ok(bonus.includes(id), id + ' on the Bonus shelf');
+  await card.locator('[data-act="shop-filter"][data-v="legendary"]').click();
+  assert.deepEqual((await card.locator('#shop-chars [data-shop]').evaluateAll(els => els.map(e => e.dataset.shop))).sort(), ['goku', 'guts', 'jinwoo', 'luffy', 'tobi']);
+  await card.locator('[data-act="shop-filter"][data-v="owned"]').click();
+  const owned = await card.locator('#shop-chars [data-shop]').count();
+  assert.equal(owned, Number((await card.locator('.section-head .eyebrow').textContent()).split('/')[0].trim()), 'Owned matches the count in the header');
+  await card.locator('[data-act="shop-filter"][data-v="all"]').click();
+  await card.locator('[data-act="shop-tab"][data-v="items"]').click();
+  assert.deepEqual([await vis('chars'), await vis('items'), await vis('bounties')], [false, true, false]);
+  assert.match(await B.page.locator('#shop-items').textContent(), /Scrolls[\s\S]*Card styles[\s\S]*Titles/);
+  await card.locator('[data-act="shop-tab"][data-v="bounties"]').click();
+  const pcts = await B.page.locator('#shop-bounties > .tf-list .tf-bar').evaluateAll(els => els.map(e => Number(e.getAttribute('aria-valuenow')) / Number(e.getAttribute('aria-valuemax'))));
+  assert.ok(pcts.length > 0);
+  assert.deepEqual(pcts, pcts.slice().sort((a, b) => b - a), 'closest to done first');
+  await B.tab('mission'); await B.tab('ninja');
+  assert.equal(await vis('bounties'), true, 'the chosen tab stays while the app is open');
+  await B.close();
+  noErrors();
+});
+
 test('sleep rhythm: Stats → Sleep shows a steadiness score, the usual times and each night from bedtime to waking', async () => {
   const B = await fresh('rhythm', {file:weeksLater(), now:at('2026-12-13', 9)});
   await closeScenes(B);

@@ -82,8 +82,12 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
   - Long names show a short one on the stage pill (Luffy, Zoro, Mob, Ben, Miguel, Jinwoo, Atem, Jack).
 - Form art is made by `tools/make_guest.py`. Where an effect crosses the outline, a colour rule (`fx`) or a hand-drawn
   body (`polys`) sends the part outside the body to the aura layer, so it only shows as the day's aura charges.
-- The shop lists the first 11 as Original characters and everything from 28 Nov on as Bonus characters (forms with a
-  `from` date), in the skins and in the bounties.
+- Tsunade's shop has three tabs: Characters, Scrolls & items, Bounties (the tab stays chosen while the app is open).
+  - Characters: filters All · Owned · Can afford · each rarity. Two shelves, chosen by Sharaf (SHOP_ORIGINALS in
+    index.html): Original characters = the first eleven minus Tobi, plus Inuyasha, Mark Grayson, Miles, Aang, Miguel and
+    Kenshiro; everything else is Bonus. The shelf is only where a form sits; its `from` date still decides when its
+    mission counts.
+  - Bounties: every unpaid bounty in one list, closest to done first; paid ones fold away under "Paid bounties".
 
 ## Protection scrolls
 - 7 unbroken days in an area (workout, study, sleep) → a scroll for that area (hold 2). 30 days → Rare (any area, hold 2).

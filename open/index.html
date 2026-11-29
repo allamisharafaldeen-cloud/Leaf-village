@@ -746,6 +746,16 @@ select,input[type=number],input[type=text],input[type=date],input[type=time]{wid
 .rm-char{display:flex; gap:12px; align-items:flex-start; margin-bottom:10px}
 .rm-char-art{flex:none; width:64px; height:96px; border-radius:10px; border:1.5px dashed var(--line); background:center/contain no-repeat color-mix(in srgb, var(--rk) 12%, transparent); display:grid; place-items:center; font-size:24px; color:var(--muted)}
 .rm-char b{display:block} .rm-char small{display:block; color:var(--muted); font-size:12.5px; margin:2px 0 6px}
+.shop-tabs{margin:4px 0 2px; position:sticky; top:calc(env(safe-area-inset-top) + 6px); z-index:5; background:var(--card); padding:6px 0; border-radius:12px}
+.shop-tabs .chip{padding:9px 6px; font-size:13px; white-space:nowrap}
+.shop-panel{display:flex; flex-direction:column; gap:10px}
+.shop-panel[hidden]{display:none}
+.shop-filters{padding:2px 0 4px}
+.shop-filters .chip{white-space:nowrap}
+.shop-count{font-family:var(--f-data); font-size:12px; color:var(--muted); margin-left:4px}
+.shop-empty, .shop-note{margin:4px 2px; color:var(--muted); font-size:14px}
+.shop-paid summary{cursor:pointer; font-family:var(--f-data); font-weight:700; font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:8px 2px}
+.shop-paid[open] summary{margin-bottom:6px}
 .shop-sub{margin:14px 0 6px; font-family:var(--f-data); font-size:12px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--muted)}
 .sstreak.exam-pill{box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--exam) 75%, transparent)}
 .sstreak.exam-pill svg{color:color-mix(in srgb, var(--exam) 55%, #fff)}
@@ -2970,6 +2980,9 @@ function planView(C){
 /* ---------- Tsunade's shop: Transformation Jutsu forms bought with Ryō; the old hidden missions pay bounties ---------- */
 const RAR_ORDER = ['common','uncommon','rare','epic','legendary'];
 const TSUNADE_LINES = ['Ryō are earned with sweat, kid. Spend them on something worth wearing.', 'Buy what you like. Just do not gamble it away. Trust me on that one.', 'Every rep, every study hour, every good night pays. Come back when your pockets are heavier.', 'A legendary form for a legendary effort. No discounts on discipline.'];
+/* which characters sit on the Original shelf (Sharaf's pick; a form's `from` date still decides when its mission counts) */
+const SHOP_ORIGINALS = new Set(['ayanokoji','isagi','gon','tanjiro','kirito','eren','kaneki','lelouch','gojo','jinwoo',
+  'inuyasha','invincible','miles','aang','miguel','kenshiro']);
 function shopCard(C){
   const sh=E.shop(C), list=tfList(C), on=activeTf(C), mine=list.filter(t=>t.own).length;
   const forms=list.slice().sort((a,b)=>(RAR_ORDER.indexOf(a.rarity)-RAR_ORDER.indexOf(b.rarity)) || a.price-b.price || a.name.localeCompare(b.name));
@@ -2993,21 +3006,35 @@ function shopCard(C){
       <span class="bounty-pay${done?' paid':''}">${old?'—':`+${ryo(t.bountyRyo)}`}</span></li>`;
   };
   const line=TSUNADE_LINES[parse(C.today).getDate()%TSUNADE_LINES.length];
-  return `<section class="card" id="tf-card"><div class="section-head"><h2>Tsunade's Shop</h2><span class="eyebrow">${mine} / ${list.length} owned</span></div>
+  const head=`<section class="card" id="tf-card"><div class="section-head"><h2>Tsunade's Shop</h2><span class="eyebrow">${mine} / ${list.length} owned</span></div>
     <div class="summon roster shop-keeper" style="--sc:#3f7a4c"><div class="summon-box">
       <div class="summon-fig" aria-hidden="true"><img src="senseis/tsunade-1.webp" alt="" loading="lazy"></div>
       <div class="summon-text"><div class="summon-name"><b>Tsunade</b><span>Shopkeeper</span></div>
         <div class="shop-purse"><div>${ryoIcon(34)}<b class="num">${fmt(sh.balance)}</b><span>Ryō</span></div></div>
-        <p class="shop-line">“${esc(line)}”</p></div></div></div>
-    ${list.length?`<h3 class="shop-h">Original characters</h3>
-    <ul class="shop-grid">${forms.filter(t=>!t.from).map(tile).join('')}</ul>
-    ${forms.some(t=>t.from)?`<h3 class="shop-h">Bonus characters</h3>
-    <ul class="shop-grid">${forms.filter(t=>t.from).map(tile).join('')}</ul>`:''}`:''}
-    ${shopExtras(C)}
-    ${list.length?`<h3 class="shop-h">Bounties</h3>
-    <ul class="tf-list">${list.filter(t=>!t.from).map(bounty).join('')}</ul>
-    ${list.some(t=>t.from)?`<h4 class="shop-sub">Bonus characters</h4>
-    <ul class="tf-list">${list.filter(t=>t.from).map(bounty).join('')}</ul>`:''}`:''}</section>`;
+        <p class="shop-line">“${esc(line)}”</p></div></div></div>`;
+  if(!list.length) return head + shopExtras(C) + '</section>';           // the friends' copy has no characters
+  /* three tabs: characters, scrolls and items, bounties (all three are drawn, only one shows) */
+  const tab=['items','bounties'].includes(ui.shopTab)?ui.shopTab:'chars', f=ui.shopFilter||'all';
+  const pass=t=> f==='all' || (f==='owned'?!!t.own : f==='afford'?(!t.own && t.cost<=sh.balance) : t.rarity===f);
+  const shown=forms.filter(pass), orig=shown.filter(t=>SHOP_ORIGINALS.has(t.id)), bonus=shown.filter(t=>!SHOP_ORIGINALS.has(t.id));
+  const chip=(v, label, n)=>`<button type="button" class="chip" data-act="shop-filter" data-v="${v}" aria-pressed="${f===v}">${label}${n===undefined?'':` <span class="num">${n}</span>`}</button>`;
+  const filters=`<div class="chips shop-filters" role="group" aria-label="Show characters">${chip('all','All')}${chip('owned','Owned',mine)}${chip('afford','Can afford',forms.filter(t=>!t.own && t.cost<=sh.balance).length)}${RAR_ORDER.filter(r=>forms.some(t=>t.rarity===r)).map(r=>chip(r, forms.find(t=>t.rarity===r).rar.label)).join('')}</div>`;
+  const chars=`${filters}
+    ${orig.length?`<h3 class="shop-h">Original characters <span class="shop-count num">${orig.length}</span></h3><ul class="shop-grid">${orig.map(tile).join('')}</ul>`:''}
+    ${bonus.length?`<h3 class="shop-h">Bonus characters <span class="shop-count num">${bonus.length}</span></h3><ul class="shop-grid">${bonus.map(tile).join('')}</ul>`:''}
+    ${shown.length?'':`<p class="shop-empty">${f==='afford'?'Nothing you can afford yet. Every 5 XP earns 1 Ryō.':f==='owned'?'No characters yet.':'None here.'}</p>`}`;
+  const pctOf=t=>clamp(t.n/t.goal,0,1), settled=t=>!!t.bountyPaid || (t.own && t.own.how==='mission');
+  const open=list.filter(t=>!settled(t)).sort((a,b)=>pctOf(b)-pctOf(a) || (a.goal-a.n)/a.goal-(b.goal-b.n)/b.goal || a.mission.localeCompare(b.mission));
+  const paid=list.filter(settled).sort((a,b)=>String(b.bountyPaid||'').localeCompare(String(a.bountyPaid||'')));
+  const bounties=`<p class="shop-note">Closest to done first. Each one pays its bounty and gives you the character.</p>
+    <ul class="tf-list">${open.map(bounty).join('')}</ul>
+    ${paid.length?`<details class="shop-paid"><summary>Paid bounties <span class="num">${paid.length}</span></summary><ul class="tf-list">${paid.map(bounty).join('')}</ul></details>`:''}`;
+  const tb=(v, label)=>`<button type="button" class="chip" role="tab" data-act="shop-tab" data-v="${v}" aria-selected="${tab===v}" aria-pressed="${tab===v}" aria-controls="shop-${v}">${label}</button>`;
+  return `${head}
+    <div class="stats-mode shop-tabs" role="tablist" aria-label="Shop">${tb('chars','Characters')}${tb('items','Scrolls & items')}${tb('bounties','Bounties')}</div>
+    <div class="shop-panel" id="shop-chars" role="tabpanel"${tab==='chars'?'':' hidden'}>${chars}</div>
+    <div class="shop-panel" id="shop-items" role="tabpanel"${tab==='items'?'':' hidden'}>${shopExtras(C)}</div>
+    <div class="shop-panel" id="shop-bounties" role="tabpanel"${tab==='bounties'?'':' hidden'}>${bounties}</div></section>`;
 }
 /* ---------- protection scrolls and the rest of Tsunade's shelves ---------- */
 const SCROLL_SW = (c1, c2) => `<svg viewBox="0 0 52 52" aria-hidden="true"><rect x="11" y="13" width="30" height="26" rx="2" fill="#f3e6c4"/><path d="M15 20h22M15 26h22M15 32h14" stroke="${c2}" stroke-width="2" stroke-linecap="round" opacity=".7"/><rect x="7" y="9" width="38" height="7" rx="3.5" fill="${c1}"/><rect x="7" y="36" width="38" height="7" rx="3.5" fill="${c1}"/><circle cx="7" cy="12.5" r="3.5" fill="${c2}"/><circle cx="45" cy="12.5" r="3.5" fill="${c2}"/><circle cx="7" cy="39.5" r="3.5" fill="${c2}"/><circle cx="45" cy="39.5" r="3.5" fill="${c2}"/></svg>`;
@@ -4738,6 +4765,8 @@ document.addEventListener('click', e=>{
   if(act==='import-yes'){ applyImport(); return; }
   if(act==='import-no'){ ui.importData=null; render(); return; }
   if(act==='scroll-toggle'){ const sid=(el.closest('.mscroll')||{dataset:{}}).dataset.sid||'work'; ui.scrollOpen[sid]=!ui.scrollOpen[sid]; applyScrollState(true, sid); SFX.play('scroll'); return; }
+  if(act==='shop-tab'){ ui.shopTab=['items','bounties'].includes(el.dataset.v)?el.dataset.v:'chars'; render(); return; }
+  if(act==='shop-filter'){ ui.shopFilter=el.dataset.v||'all'; render(); return; }
   if(act==='stats-mode'){ ui.statsMode=['study','sleep'].includes(el.dataset.v)?el.dataset.v:'workout'; render(); return; }
   if(act==='smonth'){ const [y,m]=(ui.studyMonth||todayStr().slice(0,7)).split('-').map(Number); const dt=new Date(y, m-1+Number(el.dataset.d), 1); ui.studyMonth=`${dt.getFullYear()}-${pad(dt.getMonth()+1)}`; render(); return; }
   if(act && act.startsWith('st-')){ studyAction(act, el); return; }
