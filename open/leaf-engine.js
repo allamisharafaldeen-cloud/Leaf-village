@@ -14,10 +14,14 @@
 const RANKS = [
   {id:'academy', name:'Academy Student', xp:0}, {id:'genin', name:'Genin', xp:1500}, {id:'chunin', name:'Chunin', xp:5000},
   {id:'special-jonin', name:'Special Jonin', xp:10000}, {id:'jonin', name:'Jonin', xp:16000}, {id:'anbu', name:'ANBU', xp:22500},
-  {id:'akatsuki', name:'Akatsuki', xp:29500}, {id:'sannin', name:'Sannin', xp:37000}, {id:'sage', name:'Sage Mode', xp:45000},
-  {id:'susanoo', name:'Susanoo', xp:53000}, {id:'tailed-beast', name:'Tailed Beast Mode', xp:61000},
-  {id:'eight-gates', name:'Eight Gates', xp:68500}, {id:'kage', name:'Kage', xp:73500}, {id:'hokage', name:'Hokage', xp:77500}
+  {id:'akatsuki', name:'Akatsuki', xp:35500}, {id:'sannin', name:'Sannin', xp:49500}, {id:'sage', name:'Sage Mode', xp:64500},
+  {id:'susanoo', name:'Susanoo', xp:79500}, {id:'tailed-beast', name:'Tailed Beast Mode', xp:94500},
+  {id:'eight-gates', name:'Eight Gates', xp:108500}, {id:'kage', name:'Kage', xp:118000}, {id:'hokage', name:'Hokage', xp:125000}
 ];
+/* The ladder above ANBU was stretched on 29 Nov 2026 so that Hokage takes about six months at full effort (it had
+   become four once study XP was added). A rank reached on the old ladder by the end of 29 Nov is kept. */
+const LADDER_FROM = '2026-11-30', OLD_RANK_XP = [0, 1500, 5000, 10000, 16000, 22500, 29500, 37000, 45000, 53000, 61000, 68500, 73500, 77500];
+const rankForOld = xp => { let i = 0; OLD_RANK_XP.forEach((v, k) => { if(xp >= v) i = k; }); return i; };
 const XP = { gtgSet:10, gtgComplete:50, gtgFull:20, testRep:2, testComplete:100, pr:75, rest:10, missGtg:100, missTest:150 };
 const TIERS = [[0,1],[7,1.1],[14,1.2],[30,1.3],[60,1.5]];
 const mult = st => { let m = 1; for(const [n, v] of TIERS) if(st >= n) m = v; return m; };
@@ -403,7 +407,7 @@ function compute(data, nowMs){
       total += slxp;
       let rival = 0;
       if(dowOf(d) === 6 && d < today){ W.rival = raceResult(W, weeks[addDays(wk, -RIVAL.back)]); if(W.rival && W.rival.win){ rival = RIVAL.xp; xp += rival; total += rival; } }
-      peak = Math.max(peak, rankFor(total));
+      peak = Math.max(peak, rankFor(total)); if(d < LADDER_FROM) peak = Math.max(peak, rankForOld(total));
       /* the XP gained this day, before any missed-workout penalty: what Ryō are paid on */
       const earn = Math.max(0, xp + (status === 'missed' ? (plan.type === 'test' ? XP.missTest : XP.missGtg) : 0)) + (srec ? Math.max(0, srec.xp) : 0) + Math.max(0, slxp);
       days.push({date:d, plan, sets, status, xp, base, info, streak, bonus, rival, sxp:srec ? srec.xp : 0, slxp, gain:total - beforeTotal, earn, total, peak, maxes:plan.type === 'test' ? Object.assign({}, maxes) : null});
@@ -476,6 +480,29 @@ function sideQuests(C){
   for(let w = weekStart(QUEST_FROM), g = 0; w <= C.today && g < 600; w = addDays(w, 7), g++){ const q = questWeek(C, w); weeks.push(q); q.quests.forEach(x => { if(x.claimed) ryo += x.ryo; else if(x.done) unclaimed.push(x); }); }
   const out = {weeks, ryo, unclaimed, now:weeks[weeks.length - 1] || null};
   Object.defineProperty(C, '_quests', {value:out, enumerable:false});
+  return out;
+}
+
+/* ---------- Hokage forecast ----------
+   When the last rank comes if the pace of the last 28 finished days holds, and at the pace of the best 7 days in a
+   row out of the last 8 weeks. A missed day costs XP and lowers the recent pace, so the date moves back. */
+function hokageForecast(C){
+  if(C._hf) return C._hf;
+  const top = RANKS.length - 1, need = RANKS[top].xp;
+  let out;
+  if(C.peak >= top){ const r = C.days.find(x => x.peak >= top); out = {done:true, date:r ? r.date : C.today, left:0}; }
+  else {
+    const tot = {}; C.days.forEach(x => { tot[x.date] = x.total; });
+    const first = C.days.length ? C.days[0].date : C.today, last = addDays(C.today, -1);
+    const at = d => d < first ? 0 : (tot[d] != null ? tot[d] : 0);
+    const span = Math.min(28, daysBetween(first, C.today)), left = Math.max(0, need - C.total);
+    const when = pace => { if(!(pace > 0)) return null; const n = Math.ceil(left / pace); return n > 3650 ? 'far' : addDays(C.today, n); };
+    let pace = null, best = null;
+    if(span >= 7) pace = (at(last) - at(addDays(last, -span))) / span;
+    for(let k = 0; k < 50 && daysBetween(first, addDays(last, -k)) >= 6; k++){ const e = addDays(last, -k), g = (at(e) - at(addDays(e, -7))) / 7; if(best === null || g > best) best = g; }
+    out = {done:false, left, window:span, pace:pace === null ? null : Math.round(pace), best:best === null ? null : Math.round(best), datePace:when(pace), dateBest:when(best)};
+  }
+  Object.defineProperty(C, '_hf', {value:out, enumerable:false});
   return out;
 }
 
@@ -1243,11 +1270,12 @@ function transforms(C){
 }
 
 /* ---------- Tsunade's shop: Ryō ----------
-   Every 5 XP earns 1 Ryō (back-paid from the first day). Hidden missions that are completed from the shop's
+   Every 3 XP earns 1 Ryō (back-paid from the first day; it was 5 until 29 Nov 2026, set so about 70% of the
+   characters can be owned by Hokage). Hidden missions that are completed from the shop's
    opening day on pay a Ryō bounty; forms already earned through a mission before the shop opened stay owned.
    The balance is worked out from the logs every time, so it can never drift: earned + bounties - spent. */
 const SHOP_FROM = '2026-11-23';
-const RYO_PER_XP = 5;
+const RYO_PER_XP = 3;
 const RARITY = {
   common:   {label:'Common',    price:400,  bounty:150,  color:'#9aa3ad'},
   uncommon: {label:'Uncommon',  price:800,  bounty:300,  color:'#4fb35a'},
@@ -1271,7 +1299,7 @@ function shopPick(C, owned){
    Forbidden Scroll are used up */
 const SHOP_ITEMS = [
   {id:'forbidden', kind:'scroll', name:'Forbidden Scroll: Reanimation', price:3000, rarity:'legendary', note:'Covers one missed day in any area. One a month.'},
-  {id:'ramen', kind:'treat', name:'Ichiraku Ramen', price:100, rarity:'common', note:'Double Ryō for everything you earn today. One bowl a day.'},
+  {id:'ramen', kind:'treat', name:'Ichiraku Ramen', price:100, rarity:'common', note:'Double Ryō for everything you earn today. One bowl a week.'},
   {id:'card-akatsuki', kind:'card', name:'Akatsuki clouds', price:300, rarity:'epic'},
   {id:'card-anbu', kind:'card', name:'ANBU', price:300, rarity:'rare'},
   {id:'card-uchiha', kind:'card', name:'Uchiha crest', price:300, rarity:'rare'},
@@ -1313,9 +1341,9 @@ function shop(C){
   forms.forEach(f => { f.pick = f.id === pick; f.cost = f.pick ? Math.round(f.price * 0.8 / 10) * 10 : f.price; });
   const has = {}; buys.forEach(b => { if(ITEM_OF[b.id].kind !== 'treat' && ITEM_OF[b.id].kind !== 'scroll') has[b.id] = b.date; });
   const items = SHOP_ITEMS.map(it => Object.assign({}, it, {rar:RARITY[it.rarity], owned:has[it.id] || null}));
-  const ramenToday = ramen.has(C.today), forbiddenMonth = buys.some(b => b.id === 'forbidden' && monthOf(b.date) === monthOf(C.today));
+  const ramenToday = ramen.has(C.today), ramenWeek = [...ramen].some(d => weekStart(d) === weekStart(C.today)), forbiddenMonth = buys.some(b => b.id === 'forbidden' && monthOf(b.date) === monthOf(C.today));
   const quests = sideQuests(C).ryo;
-  const out = {earned, bounty, quests, spent, balance:earned + bounty + quests - spent, forms, owned, pick, items, buys, ramenToday, forbiddenMonth};
+  const out = {earned, bounty, quests, spent, balance:earned + bounty + quests - spent, forms, owned, pick, items, buys, ramenToday, ramenWeek, forbiddenMonth};
   Object.defineProperty(C, '_shop', {value:out, enumerable:false});
   return out;
 }
@@ -1416,7 +1444,7 @@ return {
   QUESTS, sideQuests, onCallDay, LOAD, kgOf, meets, deloadOf, plateau, DELOAD, goalForecast, e1rm, bwAt, suggestKg, strengthNow, monthBwTest,
   hokageBook, SCROLL_FROM, scrollUsed, SCROLL, scrollBook, SHOP_ITEMS,
   TRANSFORMS, CUSTOM_FORMS, CUSTOM_KINDS, transforms, swapOf, RARITY, SHOP_FROM, RYO_PER_XP, shop,
-  RANKS, XP, TIERS, mult, nextTier, DEFAULT_PLAN, DEFAULT_GTG, DEFAULT_TEST, CHALLENGES, STUDY, STUDY_DEFAULT, SET_CAP,
+  RANKS, LADDER_FROM, OLD_RANK_XP, hokageForecast, XP, TIERS, mult, nextTier, DEFAULT_PLAN, DEFAULT_GTG, DEFAULT_TEST, CHALLENGES, STUDY, STUDY_DEFAULT, SET_CAP,
   pad, ymd, parse, isDate, addDays, dowOf, dnum, daysBetween, weekStart, dateAt, dayStartMs, rankFor,
   sortedHistory, entryFor, normEntry, planFor, gtgTarget, studyPlanOf, studyTarget, examFor, isExam,
   splitByDay, provisionalPieces, hourTimes, computeStudy, comboMatches, compute, streakStory, cleanBackup,

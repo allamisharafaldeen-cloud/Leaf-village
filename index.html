@@ -740,6 +740,9 @@ select,input[type=number],input[type=text],input[type=date],input[type=time]{wid
 .rm-char{display:flex; gap:12px; align-items:flex-start; margin-bottom:10px}
 .rm-char-art{flex:none; width:64px; height:96px; border-radius:10px; border:1.5px dashed var(--line); background:center/contain no-repeat color-mix(in srgb, var(--rk) 12%, transparent); display:grid; place-items:center; font-size:24px; color:var(--muted)}
 .rm-char b{display:block} .rm-char small{display:block; color:var(--muted); font-size:12.5px; margin:2px 0 6px}
+.hk-fc{display:flex; flex-direction:column; gap:4px; padding:10px 12px; border-radius:12px; background:color-mix(in srgb, var(--chakra) 10%, transparent); border:1px solid color-mix(in srgb, var(--chakra) 30%, transparent); font-size:14px}
+.hk-fc > b{font-family:var(--f-display); font-size:15px; letter-spacing:.02em}
+.hk-fc small{color:var(--muted); font-size:12px}
 .backup-nudge{display:flex; flex-direction:column; gap:10px}
 .backup-nudge .bn-text{display:flex; flex-direction:column; gap:4px}
 .backup-nudge .bn-text span{font-size:14px; color:var(--muted)}
@@ -1283,6 +1286,7 @@ const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'
 const clone = o => o==null ? o : JSON.parse(JSON.stringify(o));
 const longDate = memoFmt({weekday:'long', day:'numeric', month:'long'});
 const shortDate = memoFmt({day:'numeric', month:'short'});
+const yearDate = memoFmt({day:'numeric', month:'long', year:'numeric'});
 const monthName = memoFmt({month:'long'}), monthShort = memoFmt({month:'short'}), monthYear = memoFmt({month:'long', year:'numeric'});
 const weekdayName = memoFmt({weekday:'long'}, 'en-US');
 const timeOf = iso => { try{ const d=new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }catch(e){ return ''; } };
@@ -3019,11 +3023,11 @@ function shopCard(C){
   const chars=`${filters}
     ${orig.length?`<h3 class="shop-h">Original characters <span class="shop-count num">${orig.length}</span></h3><ul class="shop-grid">${orig.map(tile).join('')}</ul>`:''}
     ${bonus.length?`<h3 class="shop-h">Bonus characters <span class="shop-count num">${bonus.length}</span></h3><ul class="shop-grid">${bonus.map(tile).join('')}</ul>`:''}
-    ${shown.length?'':`<p class="shop-empty">${f==='afford'?'Nothing you can afford yet. Every 5 XP earns 1 Ryō.':f==='owned'?'No characters yet.':'None here.'}</p>`}`;
+    ${shown.length?'':`<p class="shop-empty">${f==='afford'?`Nothing you can afford yet. Every ${E.RYO_PER_XP} XP earns 1 Ryō.`:f==='owned'?'No characters yet.':'None here.'}</p>`}`;
   const pctOf=t=>clamp(t.n/t.goal,0,1), settled=t=>!!t.bountyPaid || (t.own && t.own.how==='mission');
   const open=list.filter(t=>!settled(t)).sort((a,b)=>pctOf(b)-pctOf(a) || (a.goal-a.n)/a.goal-(b.goal-b.n)/b.goal || a.mission.localeCompare(b.mission));
   const paid=list.filter(settled).sort((a,b)=>String(b.bountyPaid||'').localeCompare(String(a.bountyPaid||'')));
-  const bounties=`<p class="shop-note">Closest to done first. Each one pays its bounty and gives you the character.</p>
+  const bounties=`<p class="shop-note">Closest to done first. Each one pays its bounty in Ryō; the character itself is bought in the shop.</p>
     <ul class="tf-list">${open.map(bounty).join('')}</ul>
     ${paid.length?`<details class="shop-paid"><summary>Paid bounties <span class="num">${paid.length}</span></summary><ul class="tf-list">${paid.map(bounty).join('')}</ul></details>`:''}`;
   const tb=(v, label)=>`<button type="button" class="chip" role="tab" data-act="shop-tab" data-v="${v}" aria-selected="${tab===v}" aria-pressed="${tab===v}" aria-controls="shop-${v}">${label}</button>`;
@@ -3061,7 +3065,7 @@ function shopExtras(C){
   const row=it=>{
     const kind=it.kind, worn = kind==='card'?prefs.cardStyle===it.id : kind==='title'?prefs.title===it.id : kind==='fx'?prefs.fx===it.id : false;
     const short=Math.max(0, it.price-sh.balance);
-    let block = kind==='treat' && sh.ramenToday ? 'Eaten today' : kind==='scroll' && B.inv.forbidden>=1 ? 'You hold one' : kind==='scroll' && sh.forbiddenMonth ? 'One a month' : '';
+    let block = kind==='treat' && sh.ramenToday ? 'Eaten today' : kind==='treat' && sh.ramenWeek ? 'One a week' : kind==='scroll' && B.inv.forbidden>=1 ? 'You hold one' : kind==='scroll' && sh.forbiddenMonth ? 'One a month' : '';
     let buy;
     if(state.readOnly) buy = it.owned?'<span class="shop-owned">Owned</span>':ryo(it.price);
     else if(it.owned) buy = worn?`<button type="button" class="btn small ghost" data-act="item-off" data-id="${it.id}">Take off</button>`:`<button type="button" class="btn small chakra-btn" data-act="item-use" data-id="${it.id}">Wear</button>`;
@@ -3100,7 +3104,7 @@ function itemAction(act, el){
   if(act==='item-buy'){
     ui.itemAsk=null;
     const B=E.scrollBook(lastC);
-    if(it.owned || it.price>sh.balance || (it.kind==='treat' && sh.ramenToday) || (it.kind==='scroll' && (sh.forbiddenMonth || B.inv.forbidden>=1))){ render(); return; }
+    if(it.owned || it.price>sh.balance || (it.kind==='treat' && sh.ramenWeek) || (it.kind==='scroll' && (sh.forbiddenMonth || B.inv.forbidden>=1))){ render(); return; }
     const s=clone(S()); s.shop=(s.shop && typeof s.shop==='object')?s.shop:{owned:{}};
     s.shop.buys=(Array.isArray(s.shop.buys)?s.shop.buys:[]).concat({id:it.id, date:lastC.today, price:it.price});
     if(slot) prefs[slot]=it.id;
@@ -3157,7 +3161,7 @@ function tfAction(act, el){
   if(act==='shop-ask'){
     if(t.own) return;
     const short=t.cost-E.shop(lastC).balance;
-    if(short>0){ SFX.play('tick'); toast(`${fmt(short)} more Ryō for ${t.name}. Every 5 XP earns 1.`); return; }
+    if(short>0){ SFX.play('tick'); toast(`${fmt(short)} more Ryō for ${t.name}. Every ${E.RYO_PER_XP} XP earns 1.`); return; }
     ui.buyAsk=id; render(); return;
   }
   if(act==='shop-buy'){
@@ -3388,12 +3392,24 @@ function ninjaView(C){
     ${histRows?`<ul class="list">${histRows}</ul>`:''}
   </section>`}
   ${weeklyCard(C)}
-  <section class="card"><div class="section-head"><h2>Rank ladder</h2><span class="eyebrow">${fmt(C.total)} XP</span></div><p class="muted" style="margin:0;font-size:13px">Tap a rank to see its form.</p><ul class="ladder">${ladder}</ul></section>
+  <section class="card"><div class="section-head"><h2>Rank ladder</h2><span class="eyebrow">${fmt(C.total)} XP</span></div>${hokageForecastBox(C)}<p class="muted" style="margin:0;font-size:13px">Tap a rank to see its form.</p><ul class="ladder">${ladder}</ul></section>
   ${shopCard(C)}
   ${jutsuCard(C)}
   ${bookCard(C)}
   ${storyCard(C)}
   ${achievementsCard(C)}`;
+}
+
+/* when Hokage comes at the recent pace and at the best week's pace (the date moves back with every missed day) */
+function hokageForecastBox(C){
+  const F=E.hokageForecast(C);
+  if(F.done) return `<div class="hk-fc" id="hokage-forecast"><b>Hokage reached on ${esc(yearDate(F.date))}</b></div>`;
+  const when=d=>d==='far'?'more than ten years away':`around <b>${esc(yearDate(d))}</b>`;
+  if(F.pace===null && F.best===null) return `<div class="hk-fc" id="hokage-forecast"><b>Road to Hokage · ${fmt(F.left)} XP to go</b><span>Log a week and the forecast appears here.</span></div>`;
+  const rows=[];
+  rows.push(F.datePace?`<span>At your pace of the last ${F.window} days (${fmt(F.pace)} XP a day): ${when(F.datePace)}</span>`:`<span>The last ${F.window} days added no XP, so there is no date at this pace.</span>`);
+  if(F.dateBest && F.dateBest!=='far' && (!F.datePace || F.datePace==='far' || F.dateBest<F.datePace)) rows.push(`<span>At your best week's pace (${fmt(F.best)} XP a day): ${when(F.dateBest)}</span>`);
+  return `<div class="hk-fc" id="hokage-forecast"><b>Road to Hokage · ${fmt(F.left)} XP to go</b>${rows.join('')}<small>Every missed day moves it back.</small></div>`;
 }
 
 /* --- setup (first visit) --- */

@@ -789,6 +789,16 @@ test('Tsunade\'s shop: three tabs, character filters, the chosen Original shelf,
   await card.locator('[data-act="shop-filter"][data-v="all"]').click();
   await card.locator('[data-act="shop-tab"][data-v="items"]').click();
   assert.deepEqual([await vis('chars'), await vis('items'), await vis('bounties')], [false, true, false]);
+  /* ramen: one bowl a week. Bought on Sunday, it is blocked on Tuesday and back the next Sunday */
+  await card.locator('[data-act="item-ask"][data-id="ramen"]').click(); await card.locator('[data-act="item-buy"][data-id="ramen"]').click();
+  await until(async () => (((await B.docs())['leaf/main'].shop || {}).buys || []).some(b => b.id === 'ramen'), 'the ramen to be bought');
+  await B.setTime(T0 + 2 * 86400000); await B.open(); await closeScenes(B); await B.tab('ninja'); await card.locator('[data-act="shop-tab"][data-v="items"]').click();
+  assert.match(await B.page.locator('#shop-items [data-item="ramen"]').textContent(), /One a week/);
+  assert.equal(await B.page.locator('#shop-items [data-act="item-ask"][data-id="ramen"]').count(), 0);
+  await B.setTime(T0 + 7 * 86400000); await B.open(); await closeScenes(B); await B.tab('ninja'); await card.locator('[data-act="shop-tab"][data-v="items"]').click();
+  assert.equal(await B.page.locator('#shop-items [data-act="item-ask"][data-id="ramen"]').count(), 1, 'a new week, a new bowl');
+  /* the rank ladder carries the Hokage forecast */
+  assert.match((await B.page.locator('#hokage-forecast').textContent()).replace(/\s+/g, ' '), /Road to Hokage · [\d,]+ XP to go/);
   assert.match(await B.page.locator('#shop-items').textContent(), /Scrolls[\s\S]*Card styles[\s\S]*Titles/);
   await card.locator('[data-act="shop-tab"][data-v="bounties"]').click();
   const pcts = await B.page.locator('#shop-bounties > .tf-list .tf-bar').evaluateAll(els => els.map(e => Number(e.getAttribute('aria-valuenow')) / Number(e.getAttribute('aria-valuemax'))));

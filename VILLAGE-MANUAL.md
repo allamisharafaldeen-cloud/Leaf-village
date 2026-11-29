@@ -53,11 +53,23 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
   beating your shadow clone (last weeks' you; the race and the week strip are on the Stats tab). Missed days cost XP
   and break the streak. Streak multiplies XP.
 - Ranks follow total XP. Each rank has a cinematic that plays once at rank-up (replay in the Hokage Book).
+- The ladder (stretched on 29 Nov 2026 so Hokage takes about six months at full effort, five from that day):
+  Genin 1,500 · Chunin 5,000 · Special Jonin 10,000 · Jonin 16,000 · ANBU 22,500 · Akatsuki 35,500 · Sannin 49,500 ·
+  Sage Mode 64,500 · Susanoo 79,500 · Tailed Beast 94,500 · Eight Gates 108,500 · Kage 118,000 · Hokage 125,000.
+  A rank reached on the old ladder (Hokage at 77,500) by the end of 29 Nov is kept (LADDER_FROM in both engines).
+  Simulated: 100% adherence from 1 Nov reaches Hokage on 30 Apr 2027; 85% about seven weeks later.
+- Hokage forecast (Ninja tab → Rank ladder): the date at the pace of the last 28 days, and at the best 7 days of the
+  last 8 weeks. Missed days cost XP and lower the pace, so the date moves back.
 
 ## Ryō and Tsunade's Shop (Ninja tab)
-- 5 XP gained = 1 Ryō. Missed days never take Ryō back.
+- 3 XP gained = 1 Ryō (5 until 29 Nov 2026; back-paid from day one). Missed days never take Ryō back. Set so that
+  at Hokage you hold about 72,000–76,000 Ryō: about 70–75% of the value of all 54 characters (about 45 of them if
+  the cheaper ones go first). Pace hardly changes that share, because Hokage needs the same XP however long it
+  takes; each character added later makes the share a little smaller (a Rare is about 1.5% of the total).
+- Bounties pay Ryō only; the character itself is bought.
+- Ichiraku Ramen: one bowl a week (Sunday to Saturday); it doubles that day's Ryō.
 - Skins (18 forms from other worlds), bounties (missions that unlock forms), card styles, titles, jutsu effects,
-  Ichiraku Ramen (double Ryō for the day), Forbidden Scroll.
+  Ichiraku Ramen (double Ryō for the day, one a week), Forbidden Scroll.
 
 - Second wave (added 28 Nov 2026): Thorfinn, Gabimaru, Zuko, Mark Grayson, Aang, Vegeta, Goku. Their missions
   count only from 29 Nov 2026, so none of them unlocked or paid a bounty for earlier logs.

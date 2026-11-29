@@ -196,10 +196,13 @@ test('a promotion within 300 XP gets a short Third Hokage line in the evening on
   const now = slotTime('2026-11-10', 'EVENING'), data = asOf(BASE, now), C = computeAll(data, now);
   assert.ok(C.xpToNext > 300);
   assert.ok(!keys(decide({data, nowMs:now, slot:'EVENING', picks:{}})).includes('hiruzen.promo'));
-  /* bring the total to just under the next rank by adding old study half-hours (20 XP each) */
+  /* bring the total to just under ANBU (a threshold the old and the stretched ladder share; these days are before
+     29 Nov, when a rank on the old ladder still counts) by taking old study half-hours away (20 XP each) */
   const near = clone(data); let extra = 0;
-  while(computeAll(near, now).xpToNext > 300 && extra < 3000){
-    near.study['2026-09-21'].entries.push({start:iso('2026-09-21', 12, 0), end:iso('2026-09-21', 12, 30), min:30, src:'manual'}); extra++;
+  const days = Object.keys(near.study).sort();
+  while((computeAll(near, now).xpToNext > 300 || computeAll(near, now).nextRank !== 'ANBU') && extra < 3000){
+    const d = days.find(k => near.study[k].entries.some(e => e.min >= 30)); if(!d) break;
+    const e = near.study[d].entries.find(x => x.min >= 30); e.min -= 30; e.end = new Date(Date.parse(e.end) - 30 * 60000).toISOString(); extra++;
   }
   const C2 = computeAll(near, now);
   assert.ok(C2.xpToNext > 0 && C2.xpToNext <= 300, `test setup reached the window (${C2.xpToNext} XP to go after ${extra} edits)`);

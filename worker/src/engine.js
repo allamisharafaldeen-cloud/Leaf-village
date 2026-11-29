@@ -10,10 +10,14 @@ export const TZ_MS = 3 * 3600000;
 export const RANKS = [
   {id:'academy', name:'Academy Student', xp:0}, {id:'genin', name:'Genin', xp:1500}, {id:'chunin', name:'Chunin', xp:5000},
   {id:'special-jonin', name:'Special Jonin', xp:10000}, {id:'jonin', name:'Jonin', xp:16000}, {id:'anbu', name:'ANBU', xp:22500},
-  {id:'akatsuki', name:'Akatsuki', xp:29500}, {id:'sannin', name:'Sannin', xp:37000}, {id:'sage', name:'Sage Mode', xp:45000},
-  {id:'susanoo', name:'Susanoo', xp:53000}, {id:'tailed-beast', name:'Tailed Beast Mode', xp:61000},
-  {id:'eight-gates', name:'Eight Gates', xp:68500}, {id:'kage', name:'Kage', xp:73500}, {id:'hokage', name:'Hokage', xp:77500}
+  {id:'akatsuki', name:'Akatsuki', xp:35500}, {id:'sannin', name:'Sannin', xp:49500}, {id:'sage', name:'Sage Mode', xp:64500},
+  {id:'susanoo', name:'Susanoo', xp:79500}, {id:'tailed-beast', name:'Tailed Beast Mode', xp:94500},
+  {id:'eight-gates', name:'Eight Gates', xp:108500}, {id:'kage', name:'Kage', xp:118000}, {id:'hokage', name:'Hokage', xp:125000}
 ];
+/* The ladder above ANBU was stretched on 29 Nov 2026 so that Hokage takes about six months at full effort (it had
+   become four once study XP was added). A rank reached on the old ladder by the end of 29 Nov is kept. */
+const LADDER_FROM = '2026-11-30', OLD_RANK_XP = [0, 1500, 5000, 10000, 16000, 22500, 29500, 37000, 45000, 53000, 61000, 68500, 73500, 77500];
+const rankForOld = xp => { let i = 0; OLD_RANK_XP.forEach((v, k) => { if(xp >= v) i = k; }); return i; };
 export const XP = { gtgSet:10, gtgComplete:50, gtgFull:20, testRep:2, testComplete:100, pr:75, rest:10, missGtg:100, missTest:150 };
 const TIERS = [[0,1],[7,1.1],[14,1.2],[30,1.3],[60,1.5]];
 const mult = st => { let m = 1; for(const [n, v] of TIERS) if(st >= n) m = v; return m; };
@@ -331,7 +335,7 @@ export function computeAll(data, nowMs, opts){
       W.xp += total - before; if(srec) W.mins += srec.mins;
       if(slr) total += slr.xp;
       if(dow(d) === 6 && d < today){ W.rival = raceResult(W, weeks[addDays(wk, -RIVAL.back)]); if(W.rival && W.rival.win){ xp += RIVAL.xp; total += RIVAL.xp; } }
-      peak = Math.max(peak, rankFor(total));
+      peak = Math.max(peak, rankFor(total)); if(d < LADDER_FROM) peak = Math.max(peak, rankForOld(total));
       days.push({date:d, plan, sets, status, xp, base, info, streak, bonus});
     }
   }

@@ -70,8 +70,8 @@ test('a clean week: test-day XP, new maxes, all four sensei challenges and the 7
 
 test('ranks: thresholds are exact, and a rank once earned never drops', () => {
   assert.equal(E.rankFor(0), 0); assert.equal(E.rankFor(1499), 0); assert.equal(E.rankFor(1500), 1); assert.equal(E.rankFor(4999), 1);
-  assert.equal(E.rankFor(77499), 12); assert.equal(E.rankFor(77500), 13); assert.equal(E.RANKS.length, 14);
-  assert.deepEqual(E.RANKS.map(r => r.xp), [0, 1500, 5000, 10000, 16000, 22500, 29500, 37000, 45000, 53000, 61000, 68500, 73500, 77500]);
+  assert.equal(E.rankFor(124999), 12); assert.equal(E.rankFor(125000), 13); assert.equal(E.RANKS.length, 14);
+  assert.deepEqual(E.RANKS.map(r => r.xp), [0, 1500, 5000, 10000, 16000, 22500, 35500, 49500, 64500, 79500, 94500, 108500, 118000, 125000]);
   const plan = clone(E.DEFAULT_PLAN); plan[0] = {type:'test'};
   const V = village({scheduleHistory:[{from:START, plan, gtg:{sets:6, minSets:5, pct:50}, test:{sets:1, ex:['pullups']}}]});
   V.days[START] = {date:START, sets:[{ex:'pullups', reps:700, t:iso(START, 9)}]};
@@ -869,6 +869,42 @@ test('forms Sharaf adds himself: every mission kind counts from its own start da
   } finally {
     add.forEach(f => { E.CUSTOM_FORMS.splice(E.CUSTOM_FORMS.indexOf(f), 1); E.TRANSFORMS.splice(E.TRANSFORMS.indexOf(f), 1); });
   }
+});
+
+test('the stretched ladder: a rank reached on the old one by 29 Nov is kept, later ones follow the new thresholds', () => {
+  const plan = clone(E.DEFAULT_PLAN); plan[0] = {type:'test'}; plan[6] = {type:'test'};
+  const V = village({scheduleHistory:[{from:START, plan, gtg:{sets:6, minSets:5, pct:50}, test:{sets:1, ex:['pullups']}}]});
+  V.days['2026-11-28'] = {date:'2026-11-28', sets:[{ex:'pullups', reps:15000, t:iso('2026-11-28', 9)}]};      // a Saturday test: 30,000+ XP
+  let C = E.compute(V, at('2026-11-29', 10));
+  assert.ok(C.total >= 29500 && C.total < 35500, `total ${C.total}`);
+  assert.equal(E.RANKS[C.peak].name, 'Akatsuki', 'reached on the old ladder on 28 Nov: kept');
+  assert.equal(C.rankNow, 5, 'on the new ladder the same XP is ANBU');
+  const W = village({scheduleHistory:[{from:START, plan, gtg:{sets:6, minSets:5, pct:50}, test:{sets:1, ex:['pullups']}}]});
+  W.days['2026-12-05'] = {date:'2026-12-05', sets:[{ex:'pullups', reps:15000, t:iso('2026-12-05', 9)}]};
+  C = E.compute(W, at('2026-12-06', 10));
+  assert.ok(C.total >= 29500 && C.total < 35500);
+  assert.equal(E.RANKS[C.peak].name, 'ANBU', 'the same XP after the change needs 35,500 for Akatsuki');
+});
+test('Hokage forecast: the date at the recent pace moves back after missed days; the best week gives the earlier date', () => {
+  const V = train(village({studyStart:START}), START, '2026-12-31');
+  for(let d = START; d <= '2026-12-31'; d = E.addDays(d, 1)) if(E.studyTarget(V.settings, d)) study(V, d, 360);
+  let C = E.compute(V, at('2026-12-31', 12));
+  let F = E.hokageForecast(C);
+  assert.equal(F.done, false); assert.equal(F.left, 125000 - C.total); assert.equal(F.window, 28);
+  const tot = d => C.days.find(x => x.date === d).total;
+  assert.equal(F.pace, Math.round((tot('2026-12-30') - tot('2026-12-02')) / 28));
+  assert.equal(F.datePace, E.addDays('2026-12-31', Math.ceil(F.left / ((tot('2026-12-30') - tot('2026-12-02')) / 28))));
+  assert.ok(F.best >= F.pace); assert.ok(F.dateBest <= F.datePace);
+  /* a lazy last fortnight: no sets, no study */
+  const L = clone(V); for(let d = '2026-12-17'; d <= '2026-12-30'; d = E.addDays(d, 1)){ delete L.days[d]; delete L.study[d]; }
+  const G = E.hokageForecast(E.compute(L, at('2026-12-31', 12)));
+  assert.ok(G.pace < F.pace && G.datePace > F.datePace, `missed days move Hokage back (${F.datePace} -> ${G.datePace})`);
+  /* a brand-new village has no pace yet; a Hokage has a date */
+  assert.equal(E.hokageForecast(E.compute(village(), at(E.addDays(START, 3), 12))).pace, null);
+  const H = village(); H.days[START] = {date:START, sets:[{ex:'pullups', reps:70000, t:iso(START, 9)}]};
+  const plan = clone(E.DEFAULT_PLAN); plan[0] = {type:'test'}; H.settings.scheduleHistory[0].plan = plan; H.settings.scheduleHistory[0].test = {sets:1, ex:['pullups']};
+  const FH = E.hokageForecast(E.compute(H, at(E.addDays(START, 1), 12)));
+  assert.equal(FH.done, true); assert.equal(FH.date, START);
 });
 
 /* ---------- one-time swap ---------- */
