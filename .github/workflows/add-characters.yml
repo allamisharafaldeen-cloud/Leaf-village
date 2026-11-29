@@ -1,0 +1,99 @@
+# Adds the characters Sharaf uploads to new-characters/ (a picture + a .txt each, see new-characters/README.md):
+# cuts them out, adds them to the shop, runs every test, and publishes. If anything fails, nothing is published and
+# GitHub emails the owner; the run's summary says what to fix.
+name: Add new characters
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'new-characters/**'
+      - '!new-characters/README.md'
+      - '!new-characters/ADDED.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: add-characters
+  cancel-in-progress: false
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Check the files first
+        id: check
+        run: |
+          pip install --quiet "numpy<3" pillow scipy
+          set -o pipefail
+          python3 tools/add_characters.py --check 2>&1 | tee check.txt
+          if grep -q 'No characters waiting' check.txt; then echo "none=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Report a problem with the files
+        if: failure() && steps.check.outcome == 'failure'
+        run: |
+          { echo "## Nothing was added"; echo; echo "Fix these in new-characters/ and upload again:"; echo; sed -n '2,$p' check.txt; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Picture tools
+        if: steps.check.outputs.none != '1'
+        run: pip install --quiet "rembg[cpu]==2.0.86" "onnxruntime>=1.20" opencv-python-headless pymatting
+
+      - name: Keep the cut-out model between runs
+        if: steps.check.outputs.none != '1'
+        uses: actions/cache@v6
+        with:
+          path: ~/.u2net
+          key: u2net-isnet-anime
+
+      - name: Cut out and add the characters
+        if: steps.check.outputs.none != '1'
+        run: |
+          set -o pipefail
+          python3 tools/add_characters.py 2>&1 | grep -v -i warning | tee added.txt
+
+      - uses: actions/setup-node@v7
+        if: steps.check.outputs.none != '1'
+        with:
+          node-version: '22'
+
+      - name: New version number, and the friends' copy
+        if: steps.check.outputs.none != '1'
+        run: |
+          V=$(cat index.html platform.js leaf-engine.js leaf-merge.js ranks/* guests/*.webp guests/*.jpg senseis/* | sha256sum | cut -c1-10)
+          sed -i "s/const VERSION = '[^']*';/const VERSION = '$V';/" sw.js
+          python3 tools/build_open.py
+
+      - name: Every test
+        if: steps.check.outputs.none != '1'
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+          npm test
+
+      - name: Publish
+        if: steps.check.outputs.none != '1'
+        run: |
+          git config user.name "Leaf Village"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A guests leaf-engine.js index.html sw.js open new-characters
+          git commit -q -m "Add $(grep -c ': added' added.txt) new character(s) from new-characters/" -m "$(grep ': added' added.txt)"
+          git push -q
+          # a push made by this workflow does not start the Pages build by itself: ask for one
+          curl -sS -X POST -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds" || true
+          { echo "## Added to Tsunade's shop"; echo; grep ': added' added.txt | sed 's/^/- /'; echo; echo "Live in a few minutes. Close the app and open it again (twice if needed) to get the new version."; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Explain a failed run
+        if: failure() && steps.check.outcome == 'success'
+        run: |
+          { echo "## Nothing was published"; echo; echo "The files were fine, but cutting out a picture or a test failed, so the app was left as it was."; echo "Open the failed step above to see why. Your files are still in new-characters/: you can try again from the Actions tab (Run workflow)."; } >> "$GITHUB_STEP_SUMMARY"

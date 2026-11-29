@@ -1010,8 +1010,38 @@ const TRANSFORMS = [
   {id:'inuyasha', name:'Inuyasha', world:'Inuyasha', color:'#ffcf4a', mission:'Wind Scar', hint:'Find the scar in the wind. Two hundred strikes in a day.', need:'Log 200 reps or more in a single day, counted from 29 November', goal:200, unit:'reps on your best day', from:'2026-11-29'},
   {id:'ichigo', name:'Ichigo Kurosaki', world:'Bleach', color:'#e0263a', mission:'Bankai in Three Days', hint:'Ten years of training. Three days.', need:'Study 15 hours across 3 days in a row, counted from 29 November', goal:15, unit:'hours in your best 3 days', from:'2026-11-29'},
   {id:'ben10', name:'Ben Tennyson', short:'Ben', world:'Ben 10', color:'#5dff6a', mission:"It's Hero Time", hint:'Ten on the dial.', need:'Log 10 sets in a single day, counted from 29 November', goal:10, unit:'sets on your best day', from:'2026-11-29'},
-  {id:'tatsuya', name:'Tatsuya Shiba', world:'The Irregular at Magic High School', color:'#bfe3ff', mission:'The Irregular', hint:'Rated the lowest. Out-study everyone anyway.', need:'Study 40 hours in one Sunday-to-Saturday week, counted from 29 November', goal:40, unit:'hours in your best week', from:'2026-11-29'}
+  {id:'tatsuya', name:'Tatsuya Shiba', world:'The Irregular at Magic High School', color:'#bfe3ff', mission:'The Irregular', hint:'Rated the lowest. Out-study everyone anyway.', need:'Study 40 hours in one Sunday-to-Saturday week, counted from 29 November', goal:40, unit:'hours in your best week', from:'2026-11-29'},
+  /* the fifth wave (same start, 29 Nov 2026) */
+  {id:'jonsnow', name:'Jon Snow', short:'Jon', world:'Game of Thrones', color:'#cfe6ff', mission:'And Now My Watch Begins', hint:'Night gathers. Keep the watch, night after night.', need:'21 good nights in a row (on-call nights don\'t break it), counted from 29 November', goal:21, unit:'good nights in a row', from:'2026-11-29'},
+  {id:'ezio', name:'Ezio Auditore', short:'Ezio', world:"Assassin's Creed", color:'#e8384f', mission:'Nothing Is True', hint:'Train the body. Train the mind. Same day.', need:'Study 2 hours or more and log a set on the same day, on 20 days, counted from 29 November', goal:20, unit:'days', from:'2026-11-29'},
+  {id:'leon', name:'Leon S. Kennedy', short:'Leon', world:'Resident Evil', color:'#9fb8a0', mission:'Survival Horror', hint:'Low on ammo. Show up to the test anyway.', need:'Finish 6 Friday tests, counted from 29 November', goal:6, unit:'tests finished', from:'2026-11-29'},
+  {id:'mma', name:'MMA Champion', short:'Champ', world:'Mixed Martial Arts', color:'#e8b53a', mission:'Five Rounds', hint:'Five rounds. Don\'t gas out.', need:'Log 5 sets within one hour on 10 different days, counted from 29 November', goal:10, unit:'five-round days', from:'2026-11-29'},
+  {id:'redhood', name:'Red Hood', world:'Batman: Under the Red Hood', color:'#e0262f', mission:'Two Guns', hint:'One for each hand.', need:'Log 500 pull-up reps and 500 dip reps, counted from 29 November', goal:1000, unit:'of 500 + 500 reps', from:'2026-11-29'},
+  {id:'danny', name:'Danny Phantom', short:'Danny', world:'Danny Phantom', color:'#57ff7a', mission:'Going Ghost', hint:'The body rests. The mind haunts the books.', need:'Study 1 hour or more on 6 workout rest days, counted from 29 November', goal:6, unit:'rest days studied', from:'2026-11-29'},
+  {id:'superman', name:'Superman', world:'Justice League', color:'#ff3b3b', mission:'Man of Steel', hint:'Ten more than you have ever done.', need:'Raise your pull-up max 10 reps above your best before 29 November', goal:10, unit:'reps above your old pull-up best', from:'2026-11-29'},
+  {id:'yukimaru', name:'Yukimaru', world:'Fena: Pirate Princess', color:'#b9d3ff', mission:"Bodyguard's Vow", hint:'Trained by day. Rested by night.', need:'21 days (not in a row) with the Workout and Sleep Scrolls both complete, counted from 29 November', goal:21, unit:'days', from:'2026-11-29'}
 ];
+/* forms Sharaf adds himself through the new-characters/ folder: tools/add_characters.py rewrites the next line (keep it
+   one line). Each has a `kind` from CUSTOM_KINDS, its own goal, rarity and shelf, and counts from the day after it was added. */
+const CUSTOM_FORMS = []; // CUSTOM-FORMS
+const CUSTOM_KINDS = {
+  'reps':           {need:'Log {n} reps', unit:'reps'},
+  'reps-one-day':   {need:'Log {n} reps or more in a single day', unit:'reps on your best day'},
+  'sets-one-day':   {need:'Log {n} sets in a single day', unit:'sets on your best day'},
+  'set-days':       {need:'Log sets on {n} different days', unit:'days'},
+  'set-days-row':   {need:'Log sets {n} days in a row (rest days too)', unit:'days in a row'},
+  'missions':       {need:'Finish {n} workout missions', unit:'missions'},
+  'tests':          {need:'Finish {n} Friday tests', unit:'tests finished'},
+  'new-max-tests':  {need:'Set a new max on {n} Friday tests', unit:'tests with a new max'},
+  'study-hours':    {need:'Study {n} hours in total', unit:'hours'},
+  'study-week':     {need:'Study {n} hours in one Sunday-to-Saturday week', unit:'hours in your best week'},
+  'study-full-days':{need:'Reach the full study target on {n} days', unit:'days'},
+  'good-nights':    {need:'{n} good nights (not in a row)', unit:'good nights'},
+  'good-nights-row':{need:'{n} good nights in a row (on-call nights don\'t break it)', unit:'good nights in a row'},
+  'all-scrolls':    {need:'{n} days with all three scrolls complete', unit:'three-scroll days'},
+  'xp':             {need:'Earn {n} XP', unit:'XP'}
+};
+CUSTOM_FORMS.forEach(t => { if(CUSTOM_KINDS[t.kind] && !TRANSFORMS.some(x => x.id === t.id)) TRANSFORMS.push(t); });
 const TF_WAVE2 = '2026-11-29';
 function transforms(C){
   if(C._tf) return C._tf;
@@ -1157,6 +1187,56 @@ function transforms(C){
     let ich = 0; Object.keys(sm).forEach(d => { const t = sm[d] + (sm[addDays(d, -1)] || 0) + (sm[addDays(d, -2)] || 0); ich = Math.max(ich, t); if(t >= 15 * 60) set('ichigo', d); });
     prog.mob = mob; prog.ichigo = Math.floor(ich / 60); prog.tatsuya = Math.floor(Object.values(wk).reduce((a, b) => Math.max(a, b), 0) / 60);
   }
+  /* ---- fifth wave (same start) ---- */
+  { const dm = {}; C.days.forEach(r => { if(after(r.date)) dm[r.date] = r; });
+    const smin = {}; C.study.list.forEach(r => { if(after(r.date)) smin[r.date] = r.mins || 0; });
+    let jon = 0, jonBest = 0, ez = 0, le = 0, mm = 0, dn = 0, yk = 0, pu = 0, di = 0;
+    for(let d = F, g = 0; d <= C.today && g < 4000; d = addDays(d, 1), g++){
+      const r = dm[d], sets = (r && r.sets) || [];
+      const l = L(d); if(l === 'ok'){ jon++; jonBest = Math.max(jonBest, jon); if(jon >= 21) set('jonsnow', d); } else if(l === 'bad') jon = 0;
+      if(sets.length && (smin[d] || 0) >= 120){ ez++; if(ez >= 20) set('ezio', d); }
+      if(r && r.plan.type === 'test' && r.status === 'done'){ le++; if(le >= 6) set('leon', d); }
+      const ts = sets.map(x => Date.parse(x.t)).filter(t => !isNaN(t)).sort((a, b) => a - b);
+      if(ts.some((t, k) => k + 4 < ts.length && ts[k + 4] - t <= 3600000)){ mm++; if(mm >= 10) set('mma', d); }
+      sets.forEach(x => { if(x.ex === 'pullups') pu += x.reps || 0; else if(x.ex === 'dips') di += x.reps || 0; });
+      if(pu >= 500 && di >= 500) set('redhood', d);
+      if(r && r.plan.type === 'rest' && (smin[d] || 0) >= 60){ dn++; if(dn >= 6) set('danny', d); }
+      if(W(d) === 'ok' && L(d) === 'ok'){ yk++; if(yk >= 21) set('yukimaru', d); }
+    }
+    prog.jonsnow = jon; prog.ezio = ez; prog.leon = le; prog.mma = mm; prog.redhood = Math.min(500, pu) + Math.min(500, di); prog.danny = dn; prog.yukimaru = yk;
+    /* Superman: the pull-up max ten above the best before the wave (the baseline counts as a best) */
+    const ph = (C.maxHist || {}).pullups || [], pb = ph.filter(x => x.date < F).reduce((m, x) => Math.max(m, x.v), 0); let pn = pb;
+    ph.filter(x => after(x.date)).sort((a, b) => a.date < b.date ? -1 : 1).forEach(x => { pn = Math.max(pn, x.v); if(pn - pb >= 10) set('superman', x.date); });
+    prog.superman = Math.max(0, pn - pb);
+  }
+  /* ---- forms Sharaf added himself: one generic counter per kind, each from its own start day ---- */
+  CUSTOM_FORMS.forEach(t => {
+    if(!CUSTOM_KINDS[t.kind] || !isDate(t.from)) return;
+    const from = t.from, k = t.kind, goal = t.goal;
+    const hit = (v, d) => { if(v >= goal) set(t.id, d); };
+    let n = 0, run = 0, best = 0; const wk = {};
+    const preDay = C.days.filter(r => r.date < from).pop(), xp0 = preDay ? preDay.total : 0;
+    const studyRec = {}; C.study.list.forEach(r => { studyRec[r.date] = r; });
+    for(let d = from, g = 0; d <= C.today && g < 4000; d = addDays(d, 1), g++){
+      const r = wd[d], sets = (r && r.sets) || [], reps = sets.reduce((m, x) => m + (x.reps || 0), 0), sr = studyRec[d], mins = sr ? sr.mins || 0 : 0;
+      if(k === 'reps'){ n += reps; hit(n, d); }
+      else if(k === 'reps-one-day'){ n = Math.max(n, reps); hit(reps, d); }
+      else if(k === 'sets-one-day'){ n = Math.max(n, sets.length); hit(sets.length, d); }
+      else if(k === 'set-days'){ if(sets.length){ n++; hit(n, d); } }
+      else if(k === 'set-days-row'){ if(sets.length){ run++; hit(run, d); } else if(d < C.today) run = 0; n = run; }
+      else if(k === 'missions'){ if(r && r.status === 'done' && r.plan.type !== 'rest'){ n++; hit(n, d); } }
+      else if(k === 'tests'){ if(r && r.plan.type === 'test' && r.status === 'done'){ n++; hit(n, d); } }
+      else if(k === 'new-max-tests'){ if(r && r.plan.type === 'test' && prDays.has(d)){ n++; hit(n, d); } }
+      else if(k === 'study-hours'){ n += mins; hit(Math.floor(n / 60), d); }
+      else if(k === 'study-week'){ const w = weekStart(d); wk[w] = (wk[w] || 0) + mins; best = Math.max(best, wk[w]); hit(Math.floor(wk[w] / 60), d); }
+      else if(k === 'study-full-days'){ if(sr && sr.tgt && !sr.tgt.off && mins >= sr.tgt.full){ n++; hit(n, d); } }
+      else if(k === 'good-nights'){ if(L(d) === 'ok'){ n++; hit(n, d); } }
+      else if(k === 'good-nights-row'){ const l = L(d); if(l === 'ok'){ run++; hit(run, d); } else if(l === 'bad') run = 0; n = run; }
+      else if(k === 'all-scrolls'){ if(join([W(d), Sx(d), L(d)]) === 'ok'){ n++; hit(n, d); } }
+      else if(k === 'xp'){ if(r){ n = Math.max(n, Math.floor(r.total - xp0)); hit(r.total - xp0, d); } }
+    }
+    prog[t.id] = k === 'study-hours' ? Math.floor(n / 60) : k === 'study-week' ? Math.floor(best / 60) : Math.max(0, n);
+  });
   const out = TRANSFORMS.map(t => Object.assign({}, t, {date:got[t.id] || null, n:got[t.id] ? t.goal : Math.min(t.goal, prog[t.id] || 0)}));
   Object.defineProperty(C, '_tf', {value:out, enumerable:false});
   return out;
@@ -1178,8 +1258,9 @@ const RARITY = {
 const RARITY_OF = {ayanokoji:'common', isagi:'common', gon:'uncommon', tanjiro:'uncommon', kirito:'rare', eren:'rare', kaneki:'rare', lelouch:'epic', gojo:'epic', tobi:'legendary', jinwoo:'legendary',
   thorfinn:'uncommon', gabimaru:'rare', zuko:'rare', invincible:'rare', aang:'epic', vegeta:'epic', goku:'legendary',
   deku:'rare', david:'rare', atem:'rare', ashitaka:'uncommon', jack:'uncommon', goblinslayer:'uncommon', jotaro:'epic', saitama:'epic', archer:'rare', guts:'legendary', kafka:'rare', kenshiro:'epic',
-  baki:'rare', zoro:'epic', luffy:'legendary', miles:'rare', miguel:'epic', ikoma:'uncommon', tatsumi:'uncommon', mob:'rare', roy:'rare', edward:'rare', inuyasha:'rare', ichigo:'epic', ben10:'common', tatsuya:'epic'};
-const SHOP_IDS = Object.assign({}, ...Object.keys(RARITY_OF).map(id => ({[id]:1})));
+  baki:'rare', zoro:'epic', luffy:'legendary', miles:'rare', miguel:'epic', ikoma:'uncommon', tatsumi:'uncommon', mob:'rare', roy:'rare', edward:'rare', inuyasha:'rare', ichigo:'epic', ben10:'common', tatsuya:'epic',
+  jonsnow:'epic', ezio:'rare', leon:'rare', mma:'rare', redhood:'rare', danny:'uncommon', superman:'legendary', yukimaru:'rare'};
+const SHOP_IDS = Object.assign({}, ...Object.keys(RARITY_OF).concat(CUSTOM_FORMS.map(t => t.id)).map(id => ({[id]:1})));
 /* one form a week is 20% off: "Tsunade's pick", chosen in turn from the forms not owned yet */
 function shopPick(C, owned){
   const left = TRANSFORMS.filter(t => !owned[t.id]); if(!left.length) return null;
@@ -1220,13 +1301,13 @@ function shop(C){
   let bounty = 0, spent = buys.reduce((m, b) => m + Math.round(b.price), 0);
   const owned = {};
   const forms = (C.noForms ? [] : transforms(C)).map(t => {   // noForms: the friends' copy has no forms (they are drawn as Sharaf)
-    const r = RARITY[RARITY_OF[t.id] || 'common'], o = bought[t.id];
+    const r = RARITY[RARITY_OF[t.id] || t.rarity || 'common'] || RARITY.common, o = bought[t.id];
     let own = null, paid = null;
     if(t.date && t.date < SHOP_FROM) own = {how:'mission', date:t.date};
     else if(t.date){ paid = t.date; bounty += r.bounty; }
     if(!own && isObj(o) && isDate(o.date)){ own = {how:'bought', date:o.date, price:o.price}; spent += Math.max(0, Math.round(o.price) || 0); }
     if(own) owned[t.id] = own;
-    return Object.assign({}, t, {rarity:RARITY_OF[t.id] || 'common', rar:r, price:r.price, bountyRyo:r.bounty, bountyPaid:paid, own});
+    return Object.assign({}, t, {rarity:RARITY_OF[t.id] || (RARITY[t.rarity] ? t.rarity : 'common'), rar:r, price:r.price, bountyRyo:r.bounty, bountyPaid:paid, own});
   });
   const pick = shopPick(C, owned);
   forms.forEach(f => { f.pick = f.id === pick; f.cost = f.pick ? Math.round(f.price * 0.8 / 10) * 10 : f.price; });
@@ -1334,7 +1415,7 @@ function hokageBook(C){
 return {
   QUESTS, sideQuests, onCallDay, LOAD, kgOf, meets, deloadOf, plateau, DELOAD, goalForecast, e1rm, bwAt, suggestKg, strengthNow, monthBwTest,
   hokageBook, SCROLL_FROM, scrollUsed, SCROLL, scrollBook, SHOP_ITEMS,
-  TRANSFORMS, transforms, swapOf, RARITY, SHOP_FROM, RYO_PER_XP, shop,
+  TRANSFORMS, CUSTOM_FORMS, CUSTOM_KINDS, transforms, swapOf, RARITY, SHOP_FROM, RYO_PER_XP, shop,
   RANKS, XP, TIERS, mult, nextTier, DEFAULT_PLAN, DEFAULT_GTG, DEFAULT_TEST, CHALLENGES, STUDY, STUDY_DEFAULT, SET_CAP,
   pad, ymd, parse, isDate, addDays, dowOf, dnum, daysBetween, weekStart, dateAt, dayStartMs, rankFor,
   sortedHistory, entryFor, normEntry, planFor, gtgTarget, studyPlanOf, studyTarget, examFor, isExam,

@@ -777,11 +777,12 @@ test('Tsunade\'s shop: three tabs, character filters, the chosen Original shelf,
   assert.deepEqual([await vis('chars'), await vis('items'), await vis('bounties')], [true, false, false], 'characters first');
   const shelf = async n => card.locator('#shop-chars .shop-grid').nth(n).locator('[data-shop]').evaluateAll(els => els.map(e => e.dataset.shop));
   const orig = await shelf(0), bonus = await shelf(1);
-  assert.equal(orig.length, 16); assert.equal(orig.length + bonus.length, 44);
+  const custom = await B.page.evaluate(() => window.LeafEngine.CUSTOM_FORMS.map(f => ({id:f.id, shelf:f.shelf, rarity:f.rarity})));
+  assert.equal(orig.length, 16 + custom.filter(f => f.shelf === 'original').length); assert.equal(orig.length + bonus.length, 52 + custom.length, '52 built in, plus any Sharaf added himself');
   for(const id of ['miguel', 'miles', 'aang', 'invincible', 'inuyasha', 'kenshiro', 'gojo', 'ayanokoji']) assert.ok(orig.includes(id), id + ' on the Original shelf');
-  for(const id of ['tobi', 'thorfinn', 'baki', 'luffy']) assert.ok(bonus.includes(id), id + ' on the Bonus shelf');
+  for(const id of ['tobi', 'thorfinn', 'baki', 'luffy', 'jonsnow', 'yukimaru', 'mma']) assert.ok(bonus.includes(id), id + ' on the Bonus shelf');
   await card.locator('[data-act="shop-filter"][data-v="legendary"]').click();
-  assert.deepEqual((await card.locator('#shop-chars [data-shop]').evaluateAll(els => els.map(e => e.dataset.shop))).sort(), ['goku', 'guts', 'jinwoo', 'luffy', 'tobi']);
+  assert.deepEqual((await card.locator('#shop-chars [data-shop]').evaluateAll(els => els.map(e => e.dataset.shop))).sort(), ['goku', 'guts', 'jinwoo', 'luffy', 'superman', 'tobi'].concat(custom.filter(f => f.rarity === 'legendary').map(f => f.id)).sort());
   await card.locator('[data-act="shop-filter"][data-v="owned"]').click();
   const owned = await card.locator('#shop-chars [data-shop]').count();
   assert.equal(owned, Number((await card.locator('.section-head .eyebrow').textContent()).split('/')[0].trim()), 'Owned matches the count in the header');

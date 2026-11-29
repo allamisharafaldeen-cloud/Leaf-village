@@ -615,7 +615,7 @@ test('transformations: reps missions (Gon in one day, Kaneki lifetime) know the 
   sets(V, '2026-11-08', 'pullups', 50, 14);
   C = E.compute(V, at('2026-11-08', 22));
   assert.equal(tf(C, 'kaneki').date, '2026-11-08'); assert.equal(tf(C, 'kaneki').n, 993);
-  assert.equal(E.transforms(C).length, 44);
+  assert.equal(E.transforms(C).length, 52 + E.CUSTOM_FORMS.length, '52 built in, plus any Sharaf added himself');
 });
 test('transformations: the Perfect Week needs every scroll with no shield; Checkmate needs the full study goal; Dual Wielder counts days', () => {
   const V = perfectWeek();
@@ -659,7 +659,7 @@ test('second wave: Thorfinn counts workout missions and Gabimaru early mornings,
   const V = train(village(), START, '2026-12-20');
   let C = E.compute(V, at('2026-11-28', 20));
   for(const id of ['thorfinn', 'gabimaru', 'zuko', 'invincible', 'aang', 'vegeta', 'goku']){ assert.equal(tf(C, id).n, 0, `${id} starts at zero`); assert.equal(tf(C, id).date, null); }
-  assert.ok(E.shop(C).forms.filter(f => f.from).every(f => !f.bountyPaid && !f.own), 'no new form is owned or paid for before 29 Nov'); assert.equal(E.transforms(C).length, 44);
+  assert.ok(E.shop(C).forms.filter(f => f.from).every(f => !f.bountyPaid && !f.own), 'no new form is owned or paid for before 29 Nov'); assert.equal(E.transforms(C).length, 52 + E.CUSTOM_FORMS.length, '52 built in, plus any Sharaf added himself');
   C = E.compute(V, at('2026-12-13', 20));
   assert.equal(tf(C, 'thorfinn').n, 11); assert.equal(tf(C, 'thorfinn').date, null);
   C = E.compute(V, at('2026-12-16', 20));
@@ -788,6 +788,87 @@ test('fourth wave: Mob runs at 100% of the study target, Ichigo 15 hours in thre
   assert.equal(tf(C, 'tatsuya').date, '2026-12-05', 'the week of 29 Nov reaches 40 h on Saturday (3 x 5 h + 4 x 7 h)');
   const T = clone(I); delete T.study['2026-12-05'];
   assert.equal(tf(E.compute(T, at('2026-12-06', 8)), 'tatsuya').n, 36, 'without Saturday the best week is 36 hours');
+});
+
+test('fifth wave: workout missions (Leon, the Champion, Red Hood, Superman) count only from 29 Nov', () => {
+  const tops = d => d >= '2026-12-25' ? {pullups:21, dips:22} : {pullups:11, dips:21};
+  const V = train(village(), START, '2027-01-10', tops);
+  const add = (d, n, hour, ex = 'pullups', reps = 10, gap = 8) => { const r = V.days[d] || (V.days[d] = {date:d, sets:[]}); for(let i = 0; i < n; i++) r.sets.push({ex, reps, t:iso(d, hour, i * gap)}); };
+  add('2026-11-27', 6, 12); add('2026-11-28', 6, 12);                                   // bursts before the wave count for nothing
+  let C = E.compute(V, at('2026-11-28', 23));
+  for(const id of ['jonsnow', 'ezio', 'leon', 'mma', 'redhood', 'danny', 'superman', 'yukimaru']){ assert.equal(tf(C, id).date, null, `${id} is not unlocked by the past`); assert.equal(tf(C, id).n, 0, `${id} starts at zero`); }
+  C = E.compute(V, at('2027-01-10', 23));
+  assert.equal(tf(C, 'leon').date, '2027-01-08', 'the sixth Friday test since 29 Nov');
+  assert.equal(tf(C, 'mma').n, 0, 'hourly groove sets and a 4-set test are not five rounds');
+  const days = []; for(let d = '2026-11-30'; days.length < 10; d = E.addDays(d, 2)) days.push(d);
+  days.forEach((d, k) => add(d, 5, 19, 'dips', 5, k === 0 ? 16 : 12));                // the first spans 64 minutes: not within the hour
+  C = E.compute(V, at('2027-01-10', 23));
+  assert.equal(tf(C, 'mma').n, 9); assert.equal(tf(C, 'mma').date, null);
+  add('2027-01-02', 5, 19, 'dips', 5, 5);
+  C = E.compute(V, at('2027-01-10', 23));
+  assert.equal(tf(C, 'mma').date, '2027-01-02');
+  let pu = 0, di = 0, when = null;
+  for(let d = '2026-11-29'; d <= '2027-01-10'; d = E.addDays(d, 1)){ (V.days[d] ? V.days[d].sets : []).forEach(x => { if(x.ex === 'pullups') pu += x.reps; else di += x.reps; }); if(!when && pu >= 500 && di >= 500) when = d; }
+  assert.equal(tf(C, 'redhood').date, when, 'the day both reach 500');
+  assert.equal(tf(E.compute(V, at('2026-12-06', 23)), 'redhood').n < 1000, true);
+  assert.equal(tf(C, 'superman').date, '2026-12-25', 'a pull-up max of 21 is ten above the old best of 11');
+  assert.equal(tf(E.compute(V, at('2026-12-24', 23)), 'superman').n, 0);
+});
+test('fifth wave: Jon Snow and Yukimaru keep the watch; Ezio and Danny study on the right days', () => {
+  const V = train(village({studyStart:START}), START, '2026-12-31');
+  const good = d => { V.sleep[d] = {date:d, mins:470, score:85, bed:'19:40', wake:'03:50'}; };
+  V.sleep = {};
+  for(let d = '2026-11-20'; d <= '2026-11-28'; d = E.addDays(d, 1)) good(d);            // nights before the wave count for nothing
+  for(let d = '2026-11-29'; d <= '2026-12-22'; d = E.addDays(d, 1)) good(d);
+  V.sleep['2026-12-05'] = {date:'2026-12-05', oncall:true, mins:0};
+  let C = E.compute(V, at('2026-12-31', 23));
+  assert.equal(tf(C, 'jonsnow').date, '2026-12-20', 'on call keeps the watch but does not add to it: 21 good nights end on 20 Dec');
+  assert.equal(tf(C, 'yukimaru').date, '2026-12-20', 'workout and sleep both complete on 21 days');
+  const W2 = clone(V); W2.sleep['2026-12-10'] = {date:'2026-12-10', mins:300, score:40, bed:'02:00', wake:'07:00'};
+  C = E.compute(W2, at('2026-12-31', 23));
+  assert.equal(tf(C, 'jonsnow').date, null, 'a short night breaks the watch');
+  assert.equal(tf(E.compute(W2, at('2026-12-22', 23)), 'jonsnow').n, 12, 'the run since 11 Dec'); assert.equal(tf(C, 'jonsnow').n, 0, 'unlogged nights since 23 Dec broke it again');
+  assert.equal(tf(C, 'yukimaru').date, '2026-12-21', 'a short night only skips a day for Yukimaru');
+  /* Ezio: 2 hours of study on a day with sets, 20 times; Danny: an hour on a workout rest day, 6 times */
+  const S = train(village({studyStart:START}), START, '2026-12-31');
+  const rest = []; for(let d = '2026-11-29'; d <= '2026-12-31'; d = E.addDays(d, 1)) if(E.planFor(S.settings, d).type === 'rest') rest.push(d);
+  for(let d = '2026-11-25'; d <= '2026-12-31'; d = E.addDays(d, 1)) study(S, d, 125);
+  C = E.compute(S, at('2026-12-31', 23));
+  const trained = []; for(let d = '2026-11-29'; d <= '2026-12-31'; d = E.addDays(d, 1)) if(S.days[d] && S.days[d].sets.length) trained.push(d);
+  assert.equal(tf(C, 'ezio').date, trained[19], 'the 20th day with sets and 2 hours of study');
+  assert.equal(tf(C, 'danny').date, rest.length >= 6 ? rest[5] : null, 'the 6th rest day with an hour of study');
+  assert.ok(tf(C, 'danny').n >= Math.min(6, rest.length));
+});
+
+test('forms Sharaf adds himself: every mission kind counts from its own start day', () => {
+  const add = [['c-reps', 'reps', 500], ['c-row', 'set-days-row', 10], ['c-tests', 'tests', 2], ['c-week', 'study-week', 20], ['c-sets', 'sets-one-day', 9],
+    ['c-nights', 'good-nights-row', 5], ['c-xp', 'xp', 400], ['c-miss', 'missions', 6], ['c-full', 'study-full-days', 3], ['c-all', 'all-scrolls', 4]]
+    .map(([id, kind, goal]) => ({id, name:id, world:'Test', color:'#ffffff', mission:'M', hint:'H', need:'N', goal, unit:'u', from:'2026-12-01', kind, rarity:'rare', shelf:'bonus'}));
+  E.CUSTOM_FORMS.push(...add); E.TRANSFORMS.push(...add);
+  try{
+    const V = train(village({studyStart:START}), START, '2026-12-31');
+    for(let d = '2026-11-25'; d <= '2026-12-31'; d = E.addDays(d, 1)) study(V, d, 300);
+    V.sleep = {}; for(let d = '2026-11-20'; d <= '2026-12-31'; d = E.addDays(d, 1)) V.sleep[d] = {date:d, mins:470, score:85, bed:'19:40', wake:'03:50'};
+    let C = E.compute(V, at('2026-11-30', 23));
+    for(const f of add) assert.equal(tf(C, f.id).n, 0, `${f.kind} counts nothing before its start`);
+    C = E.compute(V, at('2026-12-31', 23));
+    const reps = d => (V.days[d] ? V.days[d].sets : []).reduce((m, x) => m + x.reps, 0);
+    let sum = 0, when = null; for(let d = '2026-12-01'; d <= '2026-12-31' && !when; d = E.addDays(d, 1)){ sum += reps(d); if(sum >= 500) when = d; }
+    assert.equal(tf(C, 'c-reps').date, when);
+    const tests = []; for(let d = '2026-12-01'; d <= '2026-12-31'; d = E.addDays(d, 1)) if(E.planFor(V.settings, d).type === 'test') tests.push(d);
+    assert.equal(tf(C, 'c-tests').date, tests[1]);
+    assert.equal(tf(C, 'c-week').date, '2026-12-04', 'the week of 29 Nov counts only from 1 Dec: four days of 5 h reach 20 h on the 4th');
+    assert.equal(tf(C, 'c-sets').n, 5, 'five groove sets are the most in a day'); assert.equal(tf(C, 'c-sets').date, null);
+    assert.equal(tf(C, 'c-nights').date, '2026-12-05');
+    assert.ok(tf(C, 'c-xp').date >= '2026-12-01');
+    const done = C.days.filter(r => r.date >= '2026-12-01' && r.status === 'done' && r.plan.type !== 'rest').map(r => r.date);
+    assert.equal(tf(C, 'c-miss').date, done[5]);
+    assert.ok(tf(C, 'c-row').n < 10 || tf(C, 'c-row').date, 'rest days without sets break the run');
+    const sh = E.shop(C).forms.find(f => f.id === 'c-reps');
+    assert.equal(sh.rarity, 'rare'); assert.equal(sh.price, E.RARITY.rare.price);
+  } finally {
+    add.forEach(f => { E.CUSTOM_FORMS.splice(E.CUSTOM_FORMS.indexOf(f), 1); E.TRANSFORMS.splice(E.TRANSFORMS.indexOf(f), 1); });
+  }
 });
 
 /* ---------- one-time swap ---------- */

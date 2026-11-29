@@ -3,7 +3,7 @@
    The app page itself is always checked online first, so updates show up the next time you open it.
    It also shows the senseis' reminders when the sync Worker pushes one (see the end of this file).
    Bump VERSION whenever files change. */
-const VERSION = '2647805201';
+const VERSION = 'ea15f25477';
 const CACHE = 'leaf-' + VERSION;
 const CINE_CACHE = 'leaf-cine';  /* rank-up scenes: kept across versions, filled ahead of each promotion */
 const FONT_CACHE = 'leaf-fonts';
@@ -180,8 +180,21 @@ const FILES = [
 ];
 
 self.addEventListener('install', e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f, {cache:'reload'})))).then(()=>self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f, {cache:'reload'}))).then(()=>carryOver(c))).then(()=>self.skipWaiting()));
 });
+/* pictures saved on demand (a bonus form the shop showed, the form being worn) live only in the old version's cache,
+   which goes when this version takes over: fetch them again into the new cache first, so they still show offline */
+async function carryOver(c){
+  try{
+    const have = new Set((await c.keys()).map(r=>r.url)), urls = new Set();
+    for(const k of await caches.keys()){
+      if(!k.startsWith('leaf-') || k===CACHE || k===FONT_CACHE || k===CINE_CACHE) continue;
+      (await (await caches.open(k)).keys()).forEach(r=>{ const u = new URL(r.url);
+        if(u.origin===self.location.origin && !have.has(r.url) && /\.(webp|jpe?g|png|svg)$/i.test(u.pathname)) urls.add(r.url); });
+    }
+    await Promise.allSettled([...urls].map(u=>fetch(u, {cache:'no-cache'}).then(r=>r.ok ? c.put(u, r) : null)));
+  }catch(err){}
+}
 self.addEventListener('activate', e=>{
   e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('leaf-') && k!==CACHE && k!==FONT_CACHE && k!==CINE_CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
