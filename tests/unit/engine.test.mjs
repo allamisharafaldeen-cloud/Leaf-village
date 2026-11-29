@@ -950,7 +950,12 @@ test('shop: Ryō from XP, forms earned before the shop stay owned, later mission
   assert.equal(S.forms.find(f => f.id === 'kirito').own.how, 'bought');
   assert.equal(S.balance, S.earned + S.bounty - 1500);
   assert.ok(S.pick && !S.owned[S.pick], 'Tsunade picks a form not owned yet');
-  const pick = S.forms.find(f => f.pick); assert.equal(pick.cost, Math.round(pick.price * 0.8 / 10) * 10);
+  const picked = S.forms.filter(f => f.pick);
+  assert.equal(picked.length, 2, 'one pick on each shelf');
+  assert.deepEqual(picked.map(f => E.isOriginal(f)).sort(), [false, true]);
+  assert.deepEqual([S.picks.original, S.picks.bonus].sort(), picked.map(f => f.id).sort());
+  picked.forEach(f => { assert.ok(!S.owned[f.id]); assert.equal(f.cost, Math.round(f.price * 0.8 / 10) * 10, f.id + ' is 20% off'); });
+  assert.ok(S.forms.filter(f => !f.pick).every(f => f.cost === f.price));
   const bad = clone(W); bad.settings.shop = {owned:{kirito:{date:'2026-11-24', price:1500}, nobody:{date:'2026-11-24', price:1}, gojo:{date:'x', price:2}}};
   const cleaned = E.cleanBackup(Object.assign({app:'The Leaf Village'}, bad), at('2026-11-24', 22));
   assert.ok(cleaned.ok, 'the backup still loads');

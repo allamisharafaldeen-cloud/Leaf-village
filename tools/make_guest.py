@@ -63,7 +63,8 @@ HAND = {  # hand fixes where the segmenter takes an effect for part of the body
   'yukimaru': {'fx': '(B>170)&((B-R)>12)&(mx>175)&(sat<.35)'},
   'leon': {'fx': '(mx>95)&(mx<180)&(sat<.15)'},
   'yuta': {'head': (925, 140), 'fx': '(B>150)&(R>120)&(G<110)&(sat>.35)'},
-  'madara': {'fx': '(B>170)&((B-R)>60)&(sat>.4)'}}
+  'madara': {'fx': '(B>170)&((B-R)>60)&(sat>.4)'},
+  'ashitaka': {'fx': '(B>150)&(R>120)&(G<110)&(sat>.35)'}}
 
 def trim_fx(m, a, rule):
     """Keep an effect only where it lies over the body: find the body without the effect colour, close it into an outline,

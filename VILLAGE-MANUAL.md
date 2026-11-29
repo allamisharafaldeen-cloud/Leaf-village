@@ -67,6 +67,8 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
   the cheaper ones go first). Pace hardly changes that share, because Hokage needs the same XP however long it
   takes; each character added later makes the share a little smaller (a Rare is about 1.5% of the total).
 - Bounties pay Ryō only; the character itself is bought.
+- Tsunade's picks: each week one Original and one Bonus character not owned yet are 20% off (PICK_OFF; the shelves
+  are SHOP_ORIGINALS in leaf-engine.js). Buying mostly on discount can lift the share at Hokage to about 80–85%.
 - Ichiraku Ramen: one bowl a week (Sunday to Saturday); it doubles that day's Ryō.
 - Skins (18 forms from other worlds), bounties (missions that unlock forms), card styles, titles, jutsu effects,
   Ichiraku Ramen (double Ryō for the day, one a week), Forbidden Scroll.
@@ -110,7 +112,7 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
   body (`polys`) sends the part outside the body to the aura layer, so it only shows as the day's aura charges.
 - Tsunade's shop has three tabs: Characters, Scrolls & items, Bounties (the tab stays chosen while the app is open).
   - Characters: filters All · Owned · Can afford · each rarity. Two shelves, chosen by Sharaf (SHOP_ORIGINALS in
-    index.html): Original characters = the first eleven minus Tobi, plus Inuyasha, Mark Grayson, Miles, Aang, Miguel and
+    leaf-engine.js): Original characters = the first eleven minus Tobi, plus Inuyasha, Mark Grayson, Miles, Aang, Miguel and
     Kenshiro; everything else is Bonus. The shelf is only where a form sits; its `from` date still decides when its
     mission counts.
   - Bounties: every unpaid bounty in one list, closest to done first; paid ones fold away under "Paid bounties".

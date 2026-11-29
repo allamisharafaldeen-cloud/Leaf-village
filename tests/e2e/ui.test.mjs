@@ -781,6 +781,7 @@ test('Tsunade\'s shop: three tabs, character filters, the chosen Original shelf,
   assert.equal(orig.length, 16 + custom.filter(f => f.shelf === 'original').length); assert.equal(orig.length + bonus.length, 52 + custom.length, '52 built in, plus any Sharaf added himself');
   for(const id of ['miguel', 'miles', 'aang', 'invincible', 'inuyasha', 'kenshiro', 'gojo', 'ayanokoji']) assert.ok(orig.includes(id), id + ' on the Original shelf');
   for(const id of ['tobi', 'thorfinn', 'baki', 'luffy', 'jonsnow', 'yukimaru', 'mma']) assert.ok(bonus.includes(id), id + ' on the Bonus shelf');
+  for(const n of [0, 1]) assert.equal(await card.locator('#shop-chars .shop-grid').nth(n).locator('.shop-pickrib:not(.own)').count(), 1, 'one 20% pick on each shelf');
   await card.locator('[data-act="shop-filter"][data-v="legendary"]').click();
   assert.deepEqual((await card.locator('#shop-chars [data-shop]').evaluateAll(els => els.map(e => e.dataset.shop))).sort(), ['goku', 'guts', 'jinwoo', 'luffy', 'superman', 'tobi'].concat(custom.filter(f => f.rarity === 'legendary').map(f => f.id)).sort());
   await card.locator('[data-act="shop-filter"][data-v="owned"]').click();

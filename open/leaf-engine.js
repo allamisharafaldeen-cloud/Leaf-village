@@ -1290,10 +1290,17 @@ const RARITY_OF = {ayanokoji:'common', isagi:'common', gon:'uncommon', tanjiro:'
   jonsnow:'epic', ezio:'rare', leon:'rare', mma:'rare', redhood:'rare', danny:'uncommon', superman:'legendary', yukimaru:'rare'};
 const SHOP_IDS = Object.assign({}, ...Object.keys(RARITY_OF).concat(CUSTOM_FORMS.map(t => t.id)).map(id => ({[id]:1})));
 /* one form a week is 20% off: "Tsunade's pick", chosen in turn from the forms not owned yet */
-function shopPick(C, owned){
-  const left = TRANSFORMS.filter(t => !owned[t.id]); if(!left.length) return null;
+/* the two shelves (Sharaf's choice); a form he adds himself names its own shelf */
+const SHOP_ORIGINALS = new Set(['ayanokoji', 'isagi', 'gon', 'tanjiro', 'kirito', 'eren', 'kaneki', 'lelouch', 'gojo', 'jinwoo',
+  'inuyasha', 'invincible', 'miles', 'aang', 'miguel', 'kenshiro']);
+const isOriginal = t => SHOP_ORIGINALS.has(t.id) || t.shelf === 'original';
+/* Tsunade's picks: each week one Original and one Bonus character not owned yet, 20% off each */
+const PICK_OFF = 0.2;
+function shopPicks(C, owned){
   const wk = Math.floor((parse(weekStart(C.today)) - parse('2026-11-22')) / (7*86400000));
-  return left[((wk % left.length) + left.length) % left.length].id;
+  const from = list => list.length ? list[((wk % list.length) + list.length) % list.length].id : null;
+  const left = TRANSFORMS.filter(t => !owned[t.id]);
+  return {original:from(left.filter(isOriginal)), bonus:from(left.filter(t => !isOriginal(t)))};
 }
 /* everything else on Tsunade's shelves; cosmetics are bought once and worn from prefs, the ramen and the
    Forbidden Scroll are used up */
@@ -1337,13 +1344,13 @@ function shop(C){
     if(own) owned[t.id] = own;
     return Object.assign({}, t, {rarity:RARITY_OF[t.id] || (RARITY[t.rarity] ? t.rarity : 'common'), rar:r, price:r.price, bountyRyo:r.bounty, bountyPaid:paid, own});
   });
-  const pick = shopPick(C, owned);
-  forms.forEach(f => { f.pick = f.id === pick; f.cost = f.pick ? Math.round(f.price * 0.8 / 10) * 10 : f.price; });
+  const picks = shopPicks(C, owned), pick = picks.original;
+  forms.forEach(f => { f.original = isOriginal(f); f.pick = f.id === picks.original || f.id === picks.bonus; f.cost = f.pick ? Math.round(f.price * (1 - PICK_OFF) / 10) * 10 : f.price; });
   const has = {}; buys.forEach(b => { if(ITEM_OF[b.id].kind !== 'treat' && ITEM_OF[b.id].kind !== 'scroll') has[b.id] = b.date; });
   const items = SHOP_ITEMS.map(it => Object.assign({}, it, {rar:RARITY[it.rarity], owned:has[it.id] || null}));
   const ramenToday = ramen.has(C.today), ramenWeek = [...ramen].some(d => weekStart(d) === weekStart(C.today)), forbiddenMonth = buys.some(b => b.id === 'forbidden' && monthOf(b.date) === monthOf(C.today));
   const quests = sideQuests(C).ryo;
-  const out = {earned, bounty, quests, spent, balance:earned + bounty + quests - spent, forms, owned, pick, items, buys, ramenToday, ramenWeek, forbiddenMonth};
+  const out = {earned, bounty, quests, spent, balance:earned + bounty + quests - spent, forms, owned, pick, picks, items, buys, ramenToday, ramenWeek, forbiddenMonth};
   Object.defineProperty(C, '_shop', {value:out, enumerable:false});
   return out;
 }
@@ -1443,7 +1450,7 @@ function hokageBook(C){
 return {
   QUESTS, sideQuests, onCallDay, LOAD, kgOf, meets, deloadOf, plateau, DELOAD, goalForecast, e1rm, bwAt, suggestKg, strengthNow, monthBwTest,
   hokageBook, SCROLL_FROM, scrollUsed, SCROLL, scrollBook, SHOP_ITEMS,
-  TRANSFORMS, CUSTOM_FORMS, CUSTOM_KINDS, transforms, swapOf, RARITY, SHOP_FROM, RYO_PER_XP, shop,
+  TRANSFORMS, CUSTOM_FORMS, CUSTOM_KINDS, SHOP_ORIGINALS, isOriginal, PICK_OFF, transforms, swapOf, RARITY, SHOP_FROM, RYO_PER_XP, shop,
   RANKS, LADDER_FROM, OLD_RANK_XP, hokageForecast, XP, TIERS, mult, nextTier, DEFAULT_PLAN, DEFAULT_GTG, DEFAULT_TEST, CHALLENGES, STUDY, STUDY_DEFAULT, SET_CAP,
   pad, ymd, parse, isDate, addDays, dowOf, dnum, daysBetween, weekStart, dateAt, dayStartMs, rankFor,
   sortedHistory, entryFor, normEntry, planFor, gtgTarget, studyPlanOf, studyTarget, examFor, isExam,
