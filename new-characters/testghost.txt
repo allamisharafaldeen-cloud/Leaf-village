@@ -1,5 +1,0 @@
-name: Test Ghost
-anime: Pipeline test
-rarity: rare
-mission: good-nights 9
-effect: green

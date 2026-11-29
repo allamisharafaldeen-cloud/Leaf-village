@@ -1023,7 +1023,7 @@ const TRANSFORMS = [
 ];
 /* forms Sharaf adds himself through the new-characters/ folder: tools/add_characters.py rewrites the next line (keep it
    one line). Each has a `kind` from CUSTOM_KINDS, its own goal, rarity and shelf, and counts from the day after it was added. */
-const CUSTOM_FORMS = []; // CUSTOM-FORMS
+const CUSTOM_FORMS = [{"id": "testghost", "name": "Test Ghost", "world": "Pipeline test", "color": "#baffa1", "mission": "Hidden Mission", "hint": "A mission of your own making.", "need": "9 good nights (not in a row), counted from 30 November", "goal": 9, "unit": "good nights", "from": "2026-11-30", "kind": "good-nights", "rarity": "rare", "shelf": "bonus"}]; // CUSTOM-FORMS
 const CUSTOM_KINDS = {
   'reps':           {need:'Log {n} reps', unit:'reps'},
   'reps-one-day':   {need:'Log {n} reps or more in a single day', unit:'reps on your best day'},
