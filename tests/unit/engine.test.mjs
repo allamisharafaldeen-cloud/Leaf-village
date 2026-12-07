@@ -615,7 +615,7 @@ test('transformations: reps missions (Gon in one day, Kaneki lifetime) know the 
   sets(V, '2026-11-08', 'pullups', 50, 14);
   C = E.compute(V, at('2026-11-08', 22));
   assert.equal(tf(C, 'kaneki').date, '2026-11-08'); assert.equal(tf(C, 'kaneki').n, 993);
-  assert.equal(E.transforms(C).length, 52 + E.CUSTOM_FORMS.length, '52 built in, plus any Sharaf added himself');
+  assert.equal(E.transforms(C).length, 53 + E.CUSTOM_FORMS.length, '53 built in, plus any Sharaf added himself');
 });
 test('transformations: the Perfect Week needs every scroll with no shield; Checkmate needs the full study goal; Dual Wielder counts days', () => {
   const V = perfectWeek();
@@ -659,7 +659,7 @@ test('second wave: Thorfinn counts workout missions and Gabimaru early mornings,
   const V = train(village(), START, '2026-12-20');
   let C = E.compute(V, at('2026-11-28', 20));
   for(const id of ['thorfinn', 'gabimaru', 'zuko', 'invincible', 'aang', 'vegeta', 'goku']){ assert.equal(tf(C, id).n, 0, `${id} starts at zero`); assert.equal(tf(C, id).date, null); }
-  assert.ok(E.shop(C).forms.filter(f => f.from).every(f => !f.bountyPaid && !f.own), 'no new form is owned or paid for before 29 Nov'); assert.equal(E.transforms(C).length, 52 + E.CUSTOM_FORMS.length, '52 built in, plus any Sharaf added himself');
+  assert.ok(E.shop(C).forms.filter(f => f.from).every(f => !f.bountyPaid && !f.own), 'no new form is owned or paid for before 29 Nov'); assert.equal(E.transforms(C).length, 53 + E.CUSTOM_FORMS.length, '53 built in, plus any Sharaf added himself');
   C = E.compute(V, at('2026-12-13', 20));
   assert.equal(tf(C, 'thorfinn').n, 11); assert.equal(tf(C, 'thorfinn').date, null);
   C = E.compute(V, at('2026-12-16', 20));
@@ -1181,4 +1181,8 @@ test('a first weigh-in never rewrites the XP of weighted days before it', () => 
   const before = day(E.compute(V, at('2026-11-10', 9)), '2026-11-06').xp;
   V.body = {'2026-11-09':{date:'2026-11-09', weight:80}};
   assert.equal(day(E.compute(V, at('2026-11-10', 9)), '2026-11-06').xp, before);
+});
+
+test('Ego is a gift: listed in the engine with no price to pay', () => {
+  const ego = E.TRANSFORMS.find(t => t.id === 'ego'); assert.equal(ego.gift, '2026-12-07');
 });

@@ -997,6 +997,7 @@ const TRANSFORMS = [
   {id:'kaneki', name:'Ken Kaneki', world:'Tokyo Ghoul', color:'#ff3b4a', mission:'1000 − 7', hint:'1000 − 7 = ?', need:'993 lifetime reps', goal:993, unit:'lifetime reps'},
   {id:'eren', name:'Eren Yeager', world:'Attack on Titan', color:'#ffb347', mission:'Tatakae', hint:'Keep moving forward. Three times past your limit.', need:'Set a new max on 3 different test days', goal:3, unit:'test days with a new max'},
   {id:'tanjiro', name:'Tanjiro Kamado', world:'Demon Slayer', color:'#ff7a2f', mission:'Total Concentration: Constant', hint:'Breathe, even in your sleep. Fourteen nights.', need:'A sleep streak of 14 good nights', goal:14, unit:'night sleep streak'},
+  {id:'ego', name:'Ego', world:'Original', color:'#f2f2f2', mission:'Awakening', hint:'Already yours.', need:'Awakened from the start', goal:1, unit:'awakening', gift:'2026-12-07'},
   {id:'kirito', name:'Kirito', world:'Sword Art Online', color:'#5fb8ff', mission:'Dual Wielder', hint:'Two blades. Fourteen days.', need:'14 days in a row with both the Workout Scroll and the Study Scroll complete', goal:14, unit:'days in a row'},
   {id:'lelouch', name:'Lelouch vi Britannia', world:'Code Geass', color:'#e0457b', mission:'Checkmate', hint:'Follow the plan. Every move, for a week.', need:'A Sunday-to-Saturday week with no missed mission and the full study goal reached on every study day', goal:7, unit:'days this week'},
   {id:'isagi', name:'Yoichi Isagi', world:'Blue Lock', color:'#3f8cff', mission:'Ego', hint:'Devour your shadow. Four weeks running.', need:'Beat your shadow clone 4 weeks in a row', goal:4, unit:'weeks in a row'},
@@ -1338,11 +1339,12 @@ function shop(C){
   const forms = (C.noForms ? [] : transforms(C)).map(t => {   // noForms: the friends' copy has no forms (they are drawn as Sharaf)
     const r = RARITY[RARITY_OF[t.id] || t.rarity || 'common'] || RARITY.common, o = bought[t.id];
     let own = null, paid = null;
-    if(t.date && t.date < SHOP_FROM) own = {how:'mission', date:t.date};
+    if(t.gift) own = {how:'mission', date:t.gift};   // a gift: owned from the start, no price, no bounty
+    else if(t.date && t.date < SHOP_FROM) own = {how:'mission', date:t.date};
     else if(t.date){ paid = t.date; bounty += r.bounty; }
     if(!own && isObj(o) && isDate(o.date)){ own = {how:'bought', date:o.date, price:o.price}; spent += Math.max(0, Math.round(o.price) || 0); }
     if(own) owned[t.id] = own;
-    return Object.assign({}, t, {rarity:RARITY_OF[t.id] || (RARITY[t.rarity] ? t.rarity : 'common'), rar:r, price:r.price, bountyRyo:r.bounty, bountyPaid:paid, own});
+    return Object.assign({}, t, {rarity:RARITY_OF[t.id] || (RARITY[t.rarity] ? t.rarity : 'common'), rar:t.gift ? Object.assign({}, r, {name:'Awakened'}) : r, price:r.price, bountyRyo:r.bounty, bountyPaid:paid, own});
   });
   const picks = shopPicks(C, owned), pick = picks.original;
   forms.forEach(f => { f.original = isOriginal(f); f.pick = f.id === picks.original || f.id === picks.bonus; f.cost = f.pick ? Math.round(f.price * (1 - PICK_OFF) / 10) * 10 : f.price; });

@@ -3,7 +3,7 @@
    The app page itself is always checked online first, so updates show up the next time you open it.
    It also shows the senseis' reminders when the sync Worker pushes one (see the end of this file).
    Bump VERSION whenever files change. */
-const VERSION = '7a789e4227';
+const VERSION = '5007ff55f1';
 const CACHE = 'leaf-' + VERSION;
 const CINE_CACHE = 'leaf-cine';  /* rank-up scenes: kept across versions, filled ahead of each promotion */
 const FONT_CACHE = 'leaf-fonts';
@@ -131,6 +131,9 @@ const FILES = [
  "media/wp-chunin-3.jpg",
  "media/wp-chunin-4.jpg",
  "media/wp-chunin-5.jpg",
+ "guests/ego-aura.webp",
+ "guests/ego-cut.webp",
+ "guests/ego-face.jpg",
  "guests/ayanokoji-aura.webp",
  "guests/ayanokoji-cut.webp",
  "guests/ayanokoji-face.jpg",
