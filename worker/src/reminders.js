@@ -1,7 +1,7 @@
 /* The Leaf Village · what the senseis say, and when.
    decide() is a pure function: give it the synced documents, the time and the slot, and it returns
    the one notification to send (or nothing). The rules are the ones from docs/fable-session-1.md. */
-import { computeWithScrolls, planFor, examFor, onCallDay, dow, addDays, weekStart, dayMs, exName, XP, CHALLENGES, hourAt, dateAt, sleepGoal } from './engine.js';
+import { computeWithScrolls, planFor, examFor, onCallDay, dow, addDays, weekStart, dayMs, exName, XP, CHALLENGES, hourAt, dateAt, sleepGoal, sleepRestNight } from './engine.js';
 import { LINES, SENSEI_NAMES, fill } from './lines.js';
 
 /* 5:40, 11:40 and 14:40 on the clock; the evening two follow tonight's sleep goal (see eveningSlotAt) */
@@ -67,7 +67,8 @@ export function decide({data, nowMs, slot, picks, resume}){
 
   /* bedtime: Jiraiya, an hour before the sleep window (tonight's night is logged on tomorrow's date) */
   if(slot === 'BEDTIME'){
-    if(n.sleep){ const g = sleepGoal(s, addDays(today, 1)); say('jiraiya', 'jiraiya.bedtime', {from:clock(g.bedBy - 60), by:clock(g.bedBy), wake:clock(g.wakeBy), hours:fmtH(g.mins)}); }
+    /* Thursday evening: tonight is the night out, so no bedtime nag */
+    if(n.sleep && !sleepRestNight(addDays(today, 1))){ const g = sleepGoal(s, addDays(today, 1)); say('jiraiya', 'jiraiya.bedtime', {from:clock(g.bedBy - 60), by:clock(g.bedBy), wake:clock(g.wakeBy), hours:fmtH(g.mins)}); }
     return finish(out);
   }
   /* exam week: no nags at all; one calm line in the morning */

@@ -168,6 +168,9 @@ export function computeStudy(data, today, nowMs, opts){
 /* ---------- sleep (same rules as leaf-engine.js) ---------- */
 export const SLEEP = {goodXp:20, scoreXp:10, scoreMin:80};
 const SLEEP_DEFAULT = {mins:450, bedBy:1200, wakeBy:240};
+/* Thursday night out (same rule as leaf-engine.js): the night starting Thursday evening is filed on Friday morning */
+const SLEEP_REST = {dow:5, from:'2026-12-10'};
+export const sleepRestNight = d => dow(d) === SLEEP_REST.dow && d >= SLEEP_REST.from;
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && ymd(dayMs(v)) === v;
 const clockMin = v => { const m = typeof v === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(v) : null; if(!m) return null; const h = +m[1], mi = +m[2]; return (h < 24 && mi < 60) ? h * 60 + mi : null; };
@@ -195,6 +198,7 @@ export function computeSleep(data, today, opts){
     if(n && n.oncall) status = 'oncall';
     else if(checks && checks.hours && checks.bed && checks.wake) status = 'good';
     else if(exam) status = 'exam';
+    else if(sleepRestNight(d)) status = 'rest';
     else if(checks) status = 'short';
     else status = d < today ? 'missed' : 'open';
     if((status === 'short' || status === 'missed') && d < today && scrollUsed(s, 'sleep', d)) status = 'scroll';

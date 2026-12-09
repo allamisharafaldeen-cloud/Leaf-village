@@ -2124,6 +2124,7 @@ const SLEEP_LINES = {
   short:['Not a full night: {miss}. The body keeps score, so try again tonight.', 'Close, but the scroll wants all three: {miss}. Tonight is a new chance.', 'A sage does not scold, he observes: {miss}. Bed by {bedBy} tonight.'],
   oncall:['A night on call. Saving lives counts as training too, {name}. Your sleep streak is safe.', 'Hospital shift? Then rest when you can. The streak waits for you.'],
   exam:['Exam week. Sleep is part of the studying. Log it if you can; the sleep streak is frozen.'],
+  rest:['Thursday night out. You earned it after the week, {name}. This night cannot touch your sleep streak, so log it only if you want to.', 'The week is done and the night is yours. Jiraiya is off duty: your sleep streak is safe, whatever the clock says.'],
   lost:['The scroll stayed empty yesterday. No harm done to your XP, but the streak starts again. Log today\'s night.']
 };
 function sleepMiss(rec){
@@ -2140,6 +2141,7 @@ function sleepLine(C, rec){
   if(!sl.start) key='first';
   else if(rec.status==='oncall') key='oncall';
   else if(rec.status==='good') key='good';
+  else if(rec.status==='rest') key='rest';
   else if(rec.logged) key = rec.exam ? 'exam' : 'short';
   else if(rec.exam) key='exam';
   else key = (y && y.status==='missed') ? 'lost' : 'open';
@@ -2178,7 +2180,7 @@ function sleepCard(C){
       ${oncall?'':`<button type="button" class="btn small ghost oncall-btn${ui.confirm==='oncall'?' warn':''}" data-act="sl-oncall">${ui.confirm==='oncall'?'Tap again: I was on call last night':'Night shift / on call'}</button>`}` : '';
   const change = !editing && !state.readOnly ? `<button class="linkbtn" data-act="sl-edit">Change today's entry</button>` : '';
   const statusLine = editing && !entered ? `<div class="deadline">Today only: once the day ends, last night locks.</div>` : '';
-  const progress = good ? `Good night · ${fmtH(rec.mins)}${rec.score!=null?` · score ${rec.score}`:''}` : oncall ? 'On call · streak safe' : rec.logged ? `${fmtH(rec.mins)} · ${rec.exam?'exam week':'goal missed'}` : 'Log last night';
+  const progress = good ? `Good night · ${fmtH(rec.mins)}${rec.score!=null?` · score ${rec.score}`:''}` : oncall ? 'On call · streak safe' : rec.status==='rest' ? (rec.logged ? `${fmtH(rec.mins)} · Thursday night, streak safe` : 'Thursday night · streak safe') : rec.logged ? `${fmtH(rec.mins)} · ${rec.exam?'exam week':'goal missed'}` : 'Log last night';
   const done = good || oncall, seal='眠', open=!!ui.scrollOpen.sleep;
   return `<section class="mscroll sleep${done?' done':''}${open?' open':''}" data-sid="sleep" aria-label="Last night's sleep">
     <button type="button" class="ms-rod ms-top" data-act="scroll-toggle" aria-expanded="${open}" aria-label="Open or roll up the sleep scroll"><span class="cap l"></span><span class="cap r"></span></button>
@@ -2382,7 +2384,7 @@ function sleepStatsView(C){
   const bedAvg = a => { const x=a.filter(r=>r.bed!=null); if(!x.length) return '—'; const m=Math.round(x.reduce((t,r)=>t+(r.bed<720?r.bed+1440:r.bed),0)/x.length); return clockText(m); };
   const wakeAvg = a => { const x=a.filter(r=>r.wake!=null); if(!x.length) return '—'; const m=Math.round(x.reduce((t,r)=>t+(r.wake>=1080?r.wake-1440:r.wake),0)/x.length); return clockText(m); };
   const tiles=`<div class="tiles">
-    <div class="tile power" style="--chakra:var(--sleep)"><span class="eyebrow">Sleep streak</span><span class="big num">${sl.streak}<small> ${sl.streak===1?'night':'nights'}</small></span><span class="sub">Best ${sl.best} · on-call nights keep it</span></div>
+    <div class="tile power" style="--chakra:var(--sleep)"><span class="eyebrow">Sleep streak</span><span class="big num">${sl.streak}<small> ${sl.streak===1?'night':'nights'}</small></span><span class="sub">Best ${sl.best} · on-call and Thursday nights keep it</span></div>
     <div class="tile"><span class="eyebrow">Last night</span><span class="big num">${last?fmtH(last.mins):'—'}</span><span class="sub">${last?`${last.score!=null?`Score ${last.score} · `:''}${esc(shortDate(last.date))}`:'Not logged yet'}</span></div>
     <div class="tile"><span class="eyebrow">7-night average</span><span class="big num">${last7.length?fmtH(avg(last7)):'—'}</span><span class="sub">Goal ${fmtH(g.mins)}</span></div>
     <div class="tile"><span class="eyebrow">Average score</span><span class="big num">${sc(last7)!=null?sc(last7):'—'}</span><span class="sub">Last 7 nights</span></div>
@@ -2970,6 +2972,7 @@ function planView(C){
       <span>Sleep score ${E.SLEEP.scoreMin} or higher</span><b>+${E.SLEEP.scoreXp}</b>
       <span>Short or unlogged night</span><b>No XP lost, sleep streak resets</b>
       <span>On-call night</span><b>Sleep streak kept</b>
+      <span>Thursday night (logged on Friday)</span><b>Never breaks the sleep streak</b>
       <span>Test set</span><b>+${XP.testRep}/rep</b>
       <span>Test complete</span><b>+${XP.testComplete}</b>
       <span>New max</span><b>+${XP.pr}</b>

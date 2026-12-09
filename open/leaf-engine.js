@@ -203,6 +203,11 @@ function computeStudy(data, today, now){
    An on-call night (hospital shift) is neutral: no XP, and the streak is kept. */
 const SLEEP = {goodXp:20, scoreXp:10, scoreMin:80, aura:.1};
 const SLEEP_DEFAULT = {mins:450, bedBy:1200, wakeBy:240};
+/* Thursday night out: a night is filed under the morning you wake up, so the night that starts on Thursday evening
+   is the entry dated Friday (dow 5). That night never breaks the sleep streak: a short or empty one is neutral (no
+   reset, no XP lost); a good one still earns its XP and counts. Only from SLEEP_REST.from on, so the past is untouched. */
+const SLEEP_REST = {dow:5, from:'2026-12-10'};
+const sleepRestNight = d => dowOf(d) === SLEEP_REST.dow && d >= SLEEP_REST.from;
 const clockMin = v => { const m = typeof v === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(v) : null; if(!m) return null; const h = +m[1], mi = +m[2]; return (h < 24 && mi < 60) ? h*60 + mi : null; };
 const inRange = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const sleepPlanOf = e => { const p = (e && isObj(e.sleep)) ? e.sleep : {};
@@ -238,6 +243,7 @@ function computeSleep(data, today){
     if(n && n.oncall) status = 'oncall';
     else if(checks && checks.hours && checks.bed && checks.wake) status = 'good';
     else if(exam) status = 'exam';
+    else if(sleepRestNight(d)) status = 'rest';
     else if(checks) status = 'short';
     else status = d < today ? 'missed' : 'open';
     if((status === 'short' || status === 'missed') && d < today && scrollUsed(s, 'sleep', d)) status = 'scroll';
@@ -1079,7 +1085,7 @@ function transforms(C){
   /* one scroll on one day: ok, neutral (exam pass, shield, on-call: skipped), bad (breaks a run) or open (today, not decided) */
   const W = d => { const r = wd[d]; if(!r) return 'bad'; return (r.status === 'done' || r.status === 'rest') ? 'ok' : (r.status === 'exam' || r.status === 'scroll') ? 'neutral' : r.status === 'open' ? 'open' : 'bad'; };
   const Sx = d => { const r = sd[d]; if(!r) return 'bad'; return (r.status === 'done' || r.status === 'rest') ? 'ok' : (r.status === 'exam' || r.status === 'shield' || r.status === 'scroll') ? 'neutral' : r.status === 'open' ? 'open' : 'bad'; };
-  const L = d => { const r = ld[d]; if(!r) return d === C.today ? 'open' : 'bad'; return r.status === 'good' ? 'ok' : (r.status === 'oncall' || r.status === 'exam' || r.status === 'scroll') ? 'neutral' : r.status === 'open' ? 'open' : 'bad'; };
+  const L = d => { const r = ld[d]; if(!r) return d === C.today ? 'open' : 'bad'; return r.status === 'good' ? 'ok' : (r.status === 'oncall' || r.status === 'exam' || r.status === 'scroll' || r.status === 'rest') ? 'neutral' : r.status === 'open' ? 'open' : 'bad'; };
   const join = list => list.includes('bad') ? 'bad' : list.includes('open') ? 'open' : list.includes('neutral') ? 'neutral' : 'ok';
   const starts = [C.settings.startDate, C.study.start, C.sleep && C.sleep.start].filter(isDate).sort();
   const runs = {kirito:0, jinwoo:0}; prog.kirito = 0; prog.jinwoo = 0;

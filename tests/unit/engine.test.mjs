@@ -541,6 +541,32 @@ test('sleep: a good night needs hours, bedtime and wake time; earlier is fine; o
   assert.equal(C.weeks['2026-11-01'].xp, without.weeks['2026-11-01'].xp, 'sleep XP stays out of the shadow clone race');
 });
 
+test('sleep: the Thursday night out (logged on Friday) never breaks the streak, from 10 Dec 2026 on, in the app and the Worker', () => {
+  const V = village();
+  V.sleep = {
+    '2026-12-08':{date:'2026-12-08', mins:470, score:85, bed:'19:40', wake:'03:50'},   // good
+    '2026-12-09':{date:'2026-12-09', mins:470, score:70, bed:'19:40', wake:'03:50'},   // good
+    '2026-12-10':{date:'2026-12-10', mins:470, score:70, bed:'19:40', wake:'03:50'},   // Thursday morning: an ordinary night, good
+    '2026-12-11':{date:'2026-12-11', mins:300, score:50, bed:'02:00', wake:'07:00'},   // Friday morning: the Thursday night out, short, but neutral
+    '2026-12-12':{date:'2026-12-12', mins:470, score:70, bed:'19:40', wake:'03:50'},   // good again: the streak carries on
+    '2026-12-18':{date:'2026-12-18', mins:470, score:90, bed:'19:30', wake:'03:30'},   // a good Thursday night still earns its XP and counts
+    '2026-12-19':{date:'2026-12-19', mins:300, score:50, bed:'23:00', wake:'04:00'}    // Saturday: an ordinary short night resets
+  };
+  const now = at('2026-12-26', 12), C = E.compute(V, now), W = computeAll(V, now);
+  const st = d => C.sleep.days[d];
+  assert.deepEqual(['08','09','10','11','12'].map(x => st('2026-12-' + x).status), ['good','good','good','rest','good']);
+  assert.deepEqual(['08','09','10','11','12'].map(x => st('2026-12-' + x).streak), [1, 2, 3, 3, 4], 'the Friday night out neither resets nor adds');
+  assert.equal(st('2026-12-11').xp, 0, 'a short night out costs nothing and earns nothing');
+  assert.equal(st('2026-12-18').status, 'good'); assert.equal(st('2026-12-18').xp, 30); assert.equal(st('2026-12-18').streak, 1, 'the empty days before it reset the streak, as always');
+  assert.equal(st('2026-12-19').status, 'short'); assert.equal(st('2026-12-19').streak, 0);
+  assert.equal(st('2026-12-25').status, 'rest', 'an empty Thursday night is not a missed night either');
+  assert.equal(st('2026-12-24').status, 'missed', 'any other empty night still is');
+  /* the past is untouched: a Friday before the rule arrived still breaks the streak */
+  const P = village(); P.sleep = {'2026-11-26':{date:'2026-11-26', mins:470, score:70, bed:'19:40', wake:'03:50'}, '2026-11-27':{date:'2026-11-27', mins:300, score:50, bed:'02:00', wake:'07:00'}};
+  assert.equal(E.compute(P, at('2026-11-28', 12)).sleep.days['2026-11-27'].status, 'short');
+  assert.deepEqual(W.sleep.list.map(r => [r.date, r.status, r.xp, r.streak]), C.sleep.list.map(r => [r.date, r.status, r.xp, r.streak]), 'the Worker agrees night by night');
+});
+
 test('sleep rhythm: usual times are medians across midnight, the score is 100 minus the average drift, on-call nights are left out', () => {
   const V = cleanWeek();
   const beds = ['23:40', '23:50', '00:00', '00:10', '00:20', '23:30', '00:00'], wakes = ['07:40', '07:40', '07:40', '08:40', '07:40', '07:40', '07:40'];

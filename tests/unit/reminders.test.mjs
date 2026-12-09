@@ -302,6 +302,13 @@ test('bedtime: Jiraiya an hour before the sleep window, with the goal for tonigh
   assert.equal(run('2026-10-06', 'BEDTIME').send, true, 'sleep still matters in an exam week');
 });
 
+test('bedtime: no reminder on Thursday evening, the night out; Wednesday and Friday evenings still get one', () => {
+  assert.equal(run('2026-12-10', 'BEDTIME').send, false, 'tonight is logged on Friday, the exempt night');
+  assert.equal(run('2026-12-09', 'BEDTIME').send, true);
+  assert.equal(run('2026-12-11', 'BEDTIME').send, true);
+  assert.equal(run('2026-11-26', 'BEDTIME').send, true, 'Thursdays before the rule arrived are unchanged');
+});
+
 test('morning: Jiraiya asks for last night only once the sleep log has started, and stops once it is logged', () => {
   const none = run('2026-11-10', 'MORNING');
   assert.ok(!keys(none).includes('jiraiya.sleep.log'), 'no sleep log yet: nothing about sleep');
