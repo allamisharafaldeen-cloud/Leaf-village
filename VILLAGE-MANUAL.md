@@ -6,7 +6,8 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
 
 ## How it works, in one minute
 - Everything (XP, ranks, streaks, maxes, Ryō, scrolls) is **calculated from your logs**. Nothing is stored as a score, so
-  nothing can drift. Past days cannot be edited.
+  nothing can drift. Past days cannot be edited, with one exception: if you
+  forgot to log **yesterday**, a "Yesterday" card appears on the Mission tab (today only, once in any 7 days).
 - Data lives on each device (IndexedDB) and syncs through the Cloudflare Worker. Pictures, videos and sounds you add
   stay on the device you added them on.
 - Sync rules: logged sets and study minutes from two devices are always joined. Settings: the latest edit wins,

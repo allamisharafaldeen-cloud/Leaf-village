@@ -1948,6 +1948,52 @@ function applyScrollState(animate, only){
   });
 }
 
+/* forgot to log yesterday: one card, only while yesterday can still be added */
+function lateCard(C){
+  if(state.readOnly) return '';
+  const L=E.lateLog(C); if(!L) return '';
+  const r=L.rec, i=r.info, head=`<section class="card" id="late-card"><div class="section-head"><h2>Yesterday</h2><span class="eyebrow">${esc(shortDate(L.date))}</span></div>`;
+  const p=(txt)=>`<p class="muted" style="margin:0;font-size:13.5px">${txt}</p>`;
+  if(L.blocked) return `${head}${p(`You already added a forgotten day this week. The next time is ${esc(shortDate(L.again))}.`)}</section>`;
+  const undo = L.has ? `<button class="linkbtn${ui.confirm==='late-undo'?' warn':''}" data-act="late-undo">${ui.confirm==='late-undo'?'Tap again to remove them':'Remove the sets I added'}</button>` : '';
+  if(r.status==='done') return `${head}${p('Added. Your streak counts yesterday.')}${undo}</section>`;
+  let body;
+  if(r.plan.type==='test'){
+    body = p('It was a test day. Enter the reps you really did, set by set.') + i.per.filter(x=>x.sets.length<i.sets).map(x=>{ const key='late-'+x.ex; if(ui.reps[key]==null) ui.reps[key]=x.sets.length?x.sets[x.sets.length-1].reps:(C.maxes[x.ex]||10);
+      return `<div class="test-ex"><header><b>${esc(exName(x.ex))}</b><span class="muted num">set ${x.sets.length+1} of ${i.sets}${x.load?` · +${+x.load} kg`:''}</span></header>${stepper(key,'reps')}<button class="btn chakra-btn" data-act="late-set" data-ex="${x.ex}" data-key="${key}">Add set ${x.sets.length+1}</button></div>`; }).join('');
+  } else {
+    const need=lateNeed(r).map(n=>`${n.n} × ${n.reps} ${esc(exName(n.ex).toLowerCase())}${n.kg?` at +${+n.kg} kg`:''}`).join(' and ');
+    body = p('Trained but forgot to log it? Only tick this if you really did the sets.') + `<button class="btn chakra-btn" data-act="late-min">${ui.confirm==='late-min'?'Tap again to confirm':`I did the minimum: ${need}`}</button>`;
+  }
+  return `${head}${body}${undo}</section>`;
+}
+/* the sets still missing from a groove day's minimum, at its target */
+function lateNeed(r){
+  const i=r.info, parts=r.plan.type==='combo'?i.parts:[i];
+  return parts.map(x=>({ex:x.ex, reps:x.target, kg:x.kg||0, n:Math.max(0, x.need-x.q)})).filter(x=>x.n>0);
+}
+/* late sets are stamped noon of that day and marked, so no time-of-day rule counts them */
+function addLate(list){
+  const C=lastC, L=C&&E.lateLog(C); if(!L||L.blocked) return;
+  const d=L.date, day=clone(getDay(d))||{date:d, sets:[]};
+  day.date=d; day.sets=day.sets||[];
+  const noon=new Date(d+'T12:00:00').getTime();
+  list.forEach(x=>{ const rec={ex:x.ex, reps:x.reps, t:new Date(noon+day.sets.length*1000).toISOString(), late:true}; if(x.kg>0) rec.kg=x.kg; day.sets.push(rec); });
+  save('days', d, day);
+  const now=lastC&&lastC.days.find(x=>x.date===d);
+  if(now&&now.status==='done'){ SFX.play('complete'); toast(`Yesterday counted. Streak: ${lastC.streak} days`, 4000); }
+  else { SFX.play('set'); toast('Set added to yesterday'); }
+}
+function lateAction(act, el){
+  const C=lastC, L=C&&E.lateLog(C); if(!L||state.readOnly) return;
+  if(act==='late-set'){ const reps=Math.round(ui.reps[el.dataset.key]||0); if(reps<1){ toast('Add at least one rep.'); return; }
+    const x=L.rec.info.per.find(p=>p.ex===el.dataset.ex); if(!x||x.sets.length>=L.rec.info.sets) return;
+    addLate([{ex:x.ex, reps, kg:x.load||0}]); return; }
+  if(!confirmTap(act)) return;
+  if(act==='late-min'){ const list=[]; lateNeed(L.rec).forEach(n=>{ for(let k=0;k<n.n;k++) list.push(n); }); addLate(list); return; }
+  if(act==='late-undo'){ const day=clone(getDay(L.date)); if(!day||!day.sets) return; day.sets=day.sets.filter(x=>!x.late); save('days', L.date, day); SFX.play('undo'); toast('Removed'); }
+}
+
 function weekStrip(C){
   const s=S(), ws=weekStart(C.today), byDate={};
   C.days.forEach(d=>byDate[d.date]=d);
@@ -2655,7 +2701,7 @@ function progressionAction(act){
   } else { save('settings', null, s); SFX.play('tick'); toast(P.changed ? 'Keeping your own settings.' : 'Settings stay as they are.'); }
 }
 function missionView(C){
-  return topbar('', true) + examBanner(C) + ninjaHeader(C) + examCountCard(C) + backupNudge(C) + senseiCard(C) + deloadCard(C) + missionCard(C) + progressionCard(C) + studyCard(C) + sleepCard(C);
+  return topbar('', true) + examBanner(C) + ninjaHeader(C) + examCountCard(C) + backupNudge(C) + senseiCard(C) + deloadCard(C) + lateCard(C) + missionCard(C) + progressionCard(C) + studyCard(C) + sleepCard(C);
 }
 
 /* --- charts --- */
@@ -4773,6 +4819,7 @@ document.addEventListener('click', e=>{
   const act=el.dataset.act;
   if(act==='plan-day'||act==='test-ex') return;
   if(DAY_BOUND.test(act) && dayRolled()) return;
+  if(act && act.startsWith('late-')){ lateAction(act, el); return; }
   if(act==='kg'){ const C=lastC; if(!C) return; const ex=el.dataset.ex, k=C.today+'|'+ex, v=Math.max(0, Math.min(E.LOAD.cap, kgNow(C, ex)+Number(el.dataset.d)*E.LOAD.step)); ui.kg[k]=v;
     const t=C.todayRec; if(t && t.plan.type==='test'){ const p=t.info.per.find(x=>x.ex===ex); if(p && !p.sets.length){ const m=v>0?(C.wmax[ex]||{})[v]:C.maxes[ex]; ui.reps['test-'+ex]=m!=null?m:10; } }
     SFX.play('tick'); render(); return; }
@@ -5086,7 +5133,7 @@ setInterval(checkDay, 60000);
 addEventListener('pageshow', checkDay); addEventListener('focus', checkDay);
 /* anything that writes to "today" must mean the real today. If midnight passed while the page sat open, the page still
    shows yesterday's mission: show the new day instead of writing into a day that is closed. */
-const DAY_BOUND=/^(log|undo|weigh-save|plan-save|add-ex|setup-save|jutsu-learn|st-|exam-|examc-|prog-)/;
+const DAY_BOUND=/^(late-|log|undo|weigh-save|plan-save|add-ex|setup-save|jutsu-learn|st-|exam-|examc-|prog-)/;
 function dayRolled(){
   if(!lastC || todayStr()===lastC.today) return false;
   lastDay=null; checkDay();

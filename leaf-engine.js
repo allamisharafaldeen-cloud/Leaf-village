@@ -281,7 +281,7 @@ function sleepRhythm(C, until){
 
 /* match each completed study hour to one workout set logged within the next 60 minutes */
 function comboMatches(hours, sets){
-  const ts = sets.map(x => +new Date(x.t)).filter(n => !isNaN(n)).sort((a, b) => a - b), used = new Set(); let n = 0; const free = [];
+  const ts = sets.filter(x => !x.late).map(x => +new Date(x.t)).filter(n => !isNaN(n)).sort((a, b) => a - b), used = new Set(); let n = 0; const free = [];
   hours.forEach(h => { const i = ts.findIndex((t, k) => !used.has(k) && t >= h && t <= h + STUDY.comboWindow); if(i >= 0){ used.add(i); n++; } else free.push(h); });
   return {n, free};
 }
@@ -311,6 +311,17 @@ const loadXp = (bw, kg, reps) => kg > 0 ? Math.round(reps * (bw + kg) / bw) : re
 const monthBwTest = d => +d.slice(8, 10) <= 7;
 /* does a set at weight kg count as a groove set when the target is `target` reps at the working weight? */
 const meets = (bw, x, load, target) => { const kg = kgOf(x); return kg === load ? x.reps >= target : e1rm(bw, kg, x.reps) >= e1rm(bw, load, target) - 1e-9; };
+/* Forgot to log yesterday: sets may be added to yesterday only, and only once in any 7 days. Days before
+   yesterday stay closed. null = nothing to offer. */
+function lateLog(C){
+  const y = addDays(C.today, -1), rec = C.days.find(d => d.date === y);
+  if(!rec || rec.plan.type === 'rest') return null;
+  const late = d => (d.sets || []).some(x => x.late);
+  const has = late(rec);
+  if(!has && rec.status !== 'missed' && rec.status !== 'scroll') return null;
+  const other = C.days.find(d => d.date >= addDays(y, -6) && d.date < y && late(d));
+  return {date:y, rec, has, blocked:!has && !!other, again:other ? addDays(other.date, 8) : null};
+}
 function compute(data, nowMs){
   const now = nowMs == null ? Date.now() : nowMs, today = dateAt(now);
   const s = data.settings || {}, dayDocs = data.days || {}, exs = isObj(s.exercises) ? s.exercises : {};
@@ -466,7 +477,7 @@ function questWeek(C, start){
   const dates = []; for(let i = 0; i < 7; i++){ const d = addDays(start, i); if(d <= C.today) dates.push(d); }
   const wd = {}; C.days.forEach(d => { wd[d.date] = d; });
   const prog = q => {
-    if(q.id === 'morning') return dates.filter(d => wd[d] && (wd[d].sets || []).filter(x => new Date(x.t).getHours() < 12).length >= 3).length;
+    if(q.id === 'morning') return dates.filter(d => wd[d] && (wd[d].sets || []).filter(x => !x.late && new Date(x.t).getHours() < 12).length >= 3).length;
     if(q.id === 'bed') return dates.filter(d => C.sleep && C.sleep.days[d] && C.sleep.days[d].status === 'good').length;
     if(q.id === 'weekend') return dates.filter(d => dowOf(d) === 5 || dowOf(d) === 6).reduce((m, d) => Math.max(m, (C.study.days[d] || {}).mins || 0), 0);
     if(q.id === 'row'){ let run = 0, best = 0; dates.forEach(d => { const r = wd[d]; if(r && r.status === 'done' && r.plan.type !== 'rest'){ run++; best = Math.max(best, run); } else if(!(r && (r.status === 'rest' || r.status === 'open'))) run = 0; }); return best; }
@@ -780,7 +791,7 @@ function achievements(C){
   C.days.forEach(d => {
     if(d.status === 'done'){ set('first', d.date); if(isExam(s, d.date)) set('underfire', d.date); }
     if(d.streak >= 7) set('s7', d.date); if(d.streak >= 30) set('s30', d.date); if(d.streak >= 100) set('s100', d.date);
-    d.sets.forEach(x => { reps[x.ex] = (reps[x.ex] || 0) + x.reps; const h = new Date(x.t).getHours(); if(h >= 4 && h < 6) set('dawn', d.date); });
+    d.sets.forEach(x => { reps[x.ex] = (reps[x.ex] || 0) + x.reps; const h = x.late ? -1 : new Date(x.t).getHours(); if(h >= 4 && h < 6) set('dawn', d.date); });
     if((reps.pullups || 0) >= 1000) set('tp1k', d.date); if((reps.dips || 0) >= 2500) set('td2k', d.date);
     if(d.peak >= 1) set('genin', d.date); if(d.peak >= RANKS.length - 1) set('hokage', d.date);
     combos += d.info.combo || 0; if(combos >= 25) set('combo25', d.date);
@@ -1133,7 +1144,7 @@ function transforms(C){
   C.days.forEach(r => {
     if(!after(r.date)) return;
     if(r.status === 'done' && r.plan.type !== 'rest'){ thor++; if(thor >= 12) set('thorfinn', r.date); }
-    if((r.sets || []).filter(x => { const t = new Date(x.t); return !isNaN(t) && t.getHours() < 9; }).length >= 3){ gab++; if(gab >= 12) set('gabimaru', r.date); }
+    if((r.sets || []).filter(x => { const t = new Date(x.t); return !x.late && !isNaN(t) && t.getHours() < 9; }).length >= 3){ gab++; if(gab >= 12) set('gabimaru', r.date); }
   });
   prog.thorfinn = thor; prog.gabimaru = gab;
   let mark = 0; C.study.list.forEach(r => { if(after(r.date) && r.mins >= 300){ mark++; if(mark >= 14) set('invincible', r.date); } }); prog.invincible = mark;
@@ -1162,14 +1173,14 @@ function transforms(C){
     if(ws === weekStart(C.today)) prog.aang = (fireBad ? 0 : 1) + (waterBad ? 0 : 1) + (air >= 5 ? 1 : 0) + (earth ? 1 : 0);
   }
   /* ---- third wave (same start, 29 Nov 2026) ---- */
-  const hourOf = x => { const t = new Date(x.t); return isNaN(t) ? null : t.getHours(); };
+  const hourOf = x => { if(x.late) return null; const t = new Date(x.t); return isNaN(t) ? null : t.getHours(); };
   let deku = 0, dav = 0, gob = 0, sai = 0, kaf = 0, runJ = 0, bestJ = 0, ken = 0, bestK = 0;
   const weekReps = {};
   C.days.forEach(r => {
     if(!after(r.date)) return;
     const sets = r.sets || [], reps = sets.reduce((m, x) => m + (x.reps || 0), 0);
     if(r.plan.type === 'gtg' && sets.length >= 8){ deku++; if(deku >= 8) set('deku', r.date); }
-    const ts = sets.map(x => Date.parse(x.t)).filter(t => !isNaN(t)).sort((a, b) => a - b);
+    const ts = sets.filter(x => !x.late).map(x => Date.parse(x.t)).filter(t => !isNaN(t)).sort((a, b) => a - b);
     if(ts.some((t, i) => i + 4 < ts.length && ts[i + 4] - t <= 30 * 60000)){ dav++; if(dav >= 6) set('david', r.date); }
     if(sets.length){ gob++; if(gob >= 20) set('goblinslayer', r.date); }
     if(reps >= 100){ sai++; if(sai >= 10) set('saitama', r.date); }
@@ -1230,7 +1241,7 @@ function transforms(C){
       const l = L(d); if(l === 'ok'){ jon++; jonBest = Math.max(jonBest, jon); if(jon >= 21) set('jonsnow', d); } else if(l === 'bad') jon = 0;
       if(sets.length && (smin[d] || 0) >= 120){ ez++; if(ez >= 20) set('ezio', d); }
       if(r && r.plan.type === 'test' && r.status === 'done'){ le++; if(le >= 6) set('leon', d); }
-      const ts = sets.map(x => Date.parse(x.t)).filter(t => !isNaN(t)).sort((a, b) => a - b);
+      const ts = sets.filter(x => !x.late).map(x => Date.parse(x.t)).filter(t => !isNaN(t)).sort((a, b) => a - b);
       if(ts.some((t, k) => k + 4 < ts.length && ts[k + 4] - t <= 3600000)){ mm++; if(mm >= 10) set('mma', d); }
       sets.forEach(x => { if(x.ex === 'pullups') pu += x.reps || 0; else if(x.ex === 'dips') di += x.reps || 0; });
       if(pu >= 500 && di >= 500) set('redhood', d);
@@ -1462,7 +1473,7 @@ return {
   RANKS, LADDER_FROM, OLD_RANK_XP, hokageForecast, XP, TIERS, mult, nextTier, DEFAULT_PLAN, DEFAULT_GTG, DEFAULT_TEST, CHALLENGES, STUDY, STUDY_DEFAULT, SET_CAP,
   pad, ymd, parse, isDate, addDays, dowOf, dnum, daysBetween, weekStart, dateAt, dayStartMs, rankFor,
   sortedHistory, entryFor, normEntry, planFor, gtgTarget, studyPlanOf, studyTarget, examFor, isExam,
-  splitByDay, provisionalPieces, hourTimes, computeStudy, comboMatches, compute, streakStory, cleanBackup,
+  lateLog, splitByDay, provisionalPieces, hourTimes, computeStudy, comboMatches, compute, streakStory, cleanBackup,
   SLEEP, SLEEP_DEFAULT, sleepPlanOf, sleepGoal, clockMin, bedOk, wakeOk, sleepNight, computeSleep, sleepRhythm, RHYTHM,
   ACHIEVEMENTS, achievements, monthsOf, monthEnd, monthLabel, monthReport, chapterTitle, hokageSummary, chapters, hoursText, progression, examCountdown, RIVAL, raceResult, rival, FOCUS, focusSpans, timerSpans, JUTSU, jutsu
 };

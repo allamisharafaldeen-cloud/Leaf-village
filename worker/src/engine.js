@@ -213,7 +213,7 @@ export function computeSleep(data, today, opts){
 }
 
 function comboMatches(hours, sets){
-  const ts = sets.map(x => +new Date(x.t)).filter(n => !isNaN(n)).sort((a, b) => a - b), used = new Set(); let n = 0;
+  const ts = sets.filter(x => !x.late).map(x => +new Date(x.t)).filter(n => !isNaN(n)).sort((a, b) => a - b), used = new Set(); let n = 0;
   hours.forEach(h => { const i = ts.findIndex((t, k) => !used.has(k) && t >= h && t <= h + STUDY.comboWindow); if(i >= 0){ used.add(i); n++; } });
   return {n};
 }

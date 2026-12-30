@@ -974,3 +974,18 @@ test('iPad screenshots of every tab, landscape and portrait (looked at by hand)'
   }
   noErrors();
 });
+
+test('a forgotten yesterday: one card, two taps, the set is saved on yesterday and marked late, and can be removed', async () => {
+  const d = await fresh('late', {now:at('2026-11-17', 11)});
+  await closeScenes(d); await d.tab('mission');
+  const card = d.page.locator('#late-card');
+  await card.locator('[data-act="late-min"]').click();
+  await card.locator('[data-act="late-min"]').click();
+  const read = async () => ((await d.docs())['leaf/main/days/2026-11-16'] || {sets:[]}).sets.filter(x => x.late).length;
+  await until(async () => await read() > 0);
+  assert.match(await card.textContent(), /streak counts yesterday/);
+  await card.locator('[data-act="late-undo"]').click();
+  await card.locator('[data-act="late-undo"]').click();
+  await until(async () => await read() === 0);
+  noErrors();
+});

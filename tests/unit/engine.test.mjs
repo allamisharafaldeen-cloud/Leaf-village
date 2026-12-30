@@ -1212,3 +1212,24 @@ test('a first weigh-in never rewrites the XP of weighted days before it', () => 
 test('Ego is a gift: listed in the engine with no price to pay', () => {
   const ego = E.TRANSFORMS.find(t => t.id === 'ego'); assert.equal(ego.gift, '2026-12-07');
 });
+
+test('a forgotten yesterday can be added: the streak comes back, late sets earn no time-based credit, once in 7 days', () => {
+  const data = dataOf(backup()), now = at('2026-11-17', 11);
+  const y = '2026-11-16';
+  delete data.days[y];
+  let C = E.compute(data, now), L = E.lateLog(C);
+  assert.equal(L.date, y);
+  assert.equal(L.blocked, false);
+  assert.equal(C.days.find(d => d.date === y).status, 'missed');
+  const i = L.rec.info, parts = L.rec.plan.type === 'combo' ? i.parts : [i];
+  const sets = parts.flatMap((p, k) => Array.from({length:p.need}, (_, n) => ({ex:p.ex, reps:p.target, late:true, t:new Date(at(y, 12) + (k * 20 + n) * 1000).toISOString()})));
+  data.days[y] = {date:y, sets};
+  C = E.compute(data, now);
+  const d = C.days.find(x => x.date === y);
+  assert.equal(d.status, 'done');
+  assert.equal(C.streak, C.days.find(x => x.date === '2026-11-15').streak + 1);
+  assert.equal(d.info.combo, 0);
+  /* missed again within the week: no second late log */
+  L = E.lateLog(E.compute(data, at('2026-11-19', 11)));
+  assert.equal(L.blocked, true);
+});
