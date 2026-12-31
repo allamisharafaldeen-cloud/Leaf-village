@@ -681,6 +681,17 @@ select,input[type=number],input[type=text],input[type=date],input[type=time]{wid
 @keyframes qglow{50%{box-shadow:0 0 14px rgba(233,185,73,.55)}}
 .claim-btn{align-self:flex-start; display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg, #f7d774, #c48d1e); color:#3a2600; border:0; font-weight:800}
 @media (prefers-reduced-motion: reduce){ .quests li.ready, .nbadge{animation:none} }
+.ck{margin:10px 0; padding:12px; border-radius:14px; border:1.5px solid var(--line); background:color-mix(in srgb, var(--chakra) 6%, transparent); display:flex; flex-direction:column; gap:8px}
+.ck p{margin:0; font-size:13px; line-height:1.45}
+.ck.off{flex-direction:row; justify-content:space-between; align-items:center; background:none; border-style:dashed; font-size:13px; flex-wrap:wrap; padding:9px 12px}
+.ck.live,.ck.done{border-color:var(--chakra)}
+.ck-head,.ck-foot{display:flex; justify-content:space-between; align-items:center; gap:10px}
+.ck-dots{display:flex; gap:6px} .ck-dots i{width:12px; height:12px; border-radius:50%; border:1.5px solid var(--chakra)} .ck-dots i.on{background:var(--chakra)}
+.ck .linkbtn{align-self:flex-start}
+.ck-ring{position:relative; width:170px; height:170px; margin:4px auto; display:grid; place-items:center; border-radius:50%; border:1.5px dashed var(--line)}
+.ck-ring>i{position:absolute; inset:0; border-radius:50%; border:3px solid var(--chakra); background:color-mix(in srgb, var(--chakra) 26%, transparent); will-change:transform}
+.ck-ring>i.release,.ck-ring>i.ready{background:color-mix(in srgb, var(--chakra) 10%, transparent)}
+.ck-ring>div{position:relative; display:flex; flex-direction:column; align-items:center; line-height:1.15} .ck-ring>div b{font-size:16px} .ck-ring>div span{font-size:30px; font-weight:800}
 .rest-box{margin:8px 0; padding:8px 10px; border-radius:12px; border:1.5px solid var(--line); background:color-mix(in srgb, var(--chakra) 6%, transparent)}
 .rest-box.on{border-color:var(--chakra); background:color-mix(in srgb, var(--chakra) 14%, transparent)}
 .rest-top{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; font-weight:700}
@@ -1670,6 +1681,81 @@ function restTick(){
   if(left<=0){ ui.rest=null; SFX.play('bell'); toast('Rest done. Next set when you are ready.'); render(); }
 }
 setInterval(restTick, 1000);
+/* ---------- Chakra Control: a short guided drill, one day on, one day off (the rules are in leaf-engine.js) ---------- */
+const CK_LEAD=3;
+/* where a running set is: its phases in order, then the one `sec` falls in */
+function ckPhases(plan, last){
+  const out=[{k:'ready', len:CK_LEAD, rep:0}];
+  for(let i=1;i<=E.CHAKRA.reps;i++) out.push({k:'hold', len:plan.hold, rep:i}, {k:'release', len:plan.hold, rep:i});
+  if(last) for(let i=1;i<=plan.quick;i++) out.push({k:'hold', len:1, rep:i, quick:true}, {k:'release', len:1, rep:i, quick:true});
+  return out;
+}
+const ckSecs = (plan, last) => ckPhases(plan, last).reduce((n,p)=>n+p.len, 0);
+function ckNow(){
+  const R=ui.ck; if(!R) return null;
+  let sec=Math.max(0, ((R.hidden||Date.now())-R.start)/1000);
+  for(let i=0;i<R.phases.length;i++){ const p=R.phases[i]; if(sec<p.len){
+    const f=sec/p.len, size=p.k==='hold'?.5+.5*f : p.k==='release'?1-.5*f : .5;
+    return {i, k:p.k, left:Math.ceil(p.len-sec), size:reduceMotion()?1:size,
+      word:p.k==='ready'?'Get ready':p.k==='hold'?'Hold':'Release', rep:p.k==='ready'?`Set ${R.set} of ${E.CHAKRA.sets}`:`${p.quick?'Quick ':'Rep '}${p.rep} of ${p.quick?R.quick:E.CHAKRA.reps}`}; }
+    sec-=p.len; }
+  return {over:true};
+}
+function chakraBox(C){
+  const K=E.chakraInfo(S(), C.today), N=E.CHAKRA; if(C.today<N.from) return '';
+  if(!K.on) return `<div class="ck off"><b>Chakra Control</b><span>Rest today · next one tomorrow</span></div>`;
+  const dots=Array.from({length:N.sets},(_,k)=>`<i class="${k<K.done?'on':''}"></i>`).join('');
+  const head=`<div class="ck-head"><b>Chakra Control</b><span class="ck-dots" role="img" aria-label="${K.done} of ${N.sets} sets done">${dots}</span></div>`;
+  const n=ui.ck?ckNow():null;
+  if(n && !n.over) return `<div class="ck live">${head}
+    <div class="ck-ring"><i data-ck-ring class="${n.k}" style="transform:scale(${n.size.toFixed(3)})"></i><div><b data-ck-word>${n.word}</b><span class="num" data-ck-left>${n.left}</span></div></div>
+    <div class="ck-foot"><span class="num" data-ck-rep>${n.rep}</span><button type="button" class="btn small ghost" data-act="ck-stop">Stop</button></div></div>`;
+  if(K.done>=N.sets) return `<div class="ck done">${head}<p>${ico.check} Done · +${N.xp} XP. Rest tomorrow.</p></div>`;
+  const last=K.done===N.sets-1, secs=ckSecs(K.plan, last);
+  return `<div class="ck">${head}
+    <p>Level ${K.level} · ${N.reps} × ${K.plan.hold} s hold, ${K.plan.hold} s release${K.plan.quick&&last?`, then ${K.plan.quick} quick ones`:''}. Bonus: all ${N.sets} sets give +${N.xp} XP, skipping costs nothing.</p>
+    ${state.readOnly?'':`<button type="button" class="btn chakra-btn" data-act="ck-start">Start set ${K.done+1} · ${mmss(secs)}</button>`}
+    <button type="button" class="linkbtn" data-act="ck-how" aria-expanded="${!!ui.ckHow}">How to do it</button>
+    ${ui.ckHow?`<p>Tighten the muscles you would use to stop passing gas, and lift them up. Keep your stomach, thighs and buttocks loose and keep breathing. Let go fully on every release: it matters as much as the hold. If it hurts, stop and leave it out.</p>`:''}</div>`;
+}
+let ckLock=null;
+function ckAwake(on){
+  try{ if(on){ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(l=>{ if(ui.ck) ckLock=l; else l.release(); }).catch(()=>{}); } else if(ckLock){ ckLock.release().catch(()=>{}); ckLock=null; } }catch(e){}
+}
+function chakraAction(act){
+  if(act==='ck-how'){ ui.ckHow=!ui.ckHow; render(); return; }
+  if(act==='ck-stop'){ ui.ck=null; ckAwake(false); render(); return; }
+  if(act!=='ck-start' || state.readOnly || !lastC || ui.ck) return;
+  const K=E.chakraInfo(S(), lastC.today); if(!K.on || K.done>=E.CHAKRA.sets) return;
+  ui.ck={date:lastC.today, set:K.done+1, start:Date.now(), quick:K.plan.quick, phases:ckPhases(K.plan, K.done===E.CHAKRA.sets-1), seen:0};
+  SFX.play('tick'); ckAwake(true); render();
+}
+function ckTick(){
+  const R=ui.ck; if(!R || R.hidden) return;
+  const n=ckNow();
+  if(n.over){ ckFinish(R); return; }
+  if(n.i!==R.seen){ R.seen=n.i; SFX.play(n.k==='hold'?'pop':'tick'); }
+  const put=(sel, v)=>{ const el=document.querySelector(sel); if(el && el.textContent!==v) el.textContent=v; };
+  put('[data-ck-word]', n.word); put('[data-ck-left]', String(n.left)); put('[data-ck-rep]', n.rep);
+  const ring=document.querySelector('[data-ck-ring]'); if(ring){ ring.className=n.k; ring.style.transform=`scale(${n.size.toFixed(3)})`; }
+}
+function ckFinish(R){
+  ui.ck=null; ckAwake(false);
+  if(state.readOnly || todayStr()!==R.date){ render(); toast('The day ended before the set did, so it was not counted.', 4000); return; }
+  const s=clone(S()), before=E.chakraInfo(s, R.date), log=Object.assign({}, s.chakra && s.chakra.log); log[R.date]=Math.min(E.CHAKRA.sets, before.done+1);
+  s.chakra=Object.assign({}, s.chakra, {log}); save('settings', null, s);
+  const all=log[R.date]>=E.CHAKRA.sets; SFX.play(all?'complete':'chime');
+  toast(!all ? `Chakra Control: set ${log[R.date]} of ${E.CHAKRA.sets} done` : before.toNext===1 ? `Chakra Control done · +${E.CHAKRA.xp} XP. Level ${before.level+1} starts next time!` : `Chakra Control done · +${E.CHAKRA.xp} XP`, 4000);
+  render();
+}
+setInterval(ckTick, 100);
+/* leaving the app pauses a running set; coming back carries on from the same second */
+document.addEventListener('visibilitychange', ()=>{
+  const R=ui.ck; if(!R) return;
+  if(document.hidden) R.hidden=Date.now();
+  else if(R.hidden){ R.start+=Date.now()-R.hidden; R.hidden=0; ckAwake(true); ckTick(); }
+});
+
 function testNote(C, ex){
   const t=C.todayRec, p=t.info.per.find(x=>x.ex===ex); if(!p || p.sets.length) return '';
   const load=(C.load||{})[ex]||0, sug=E.suggestKg(C, ex), nm=exName(ex).toLowerCase();
@@ -1924,6 +2010,7 @@ function missionCard(C){
         <div class="eyebrow">任務 · ${m.grade} mission</div>
         <h2 class="mission-title">${esc(m.title)}</h2>
         ${body}
+        ${chakraBox(C)}
         <div class="today-line">${xpLine}${undoLine(C)}</div>
         ${deadline}
         ${swapLine(C)}
@@ -3146,6 +3233,7 @@ function planView(C){
       <span>Test set</span><b>+${XP.testRep}/rep</b>
       <span>Test complete</span><b>+${XP.testComplete}</b>
       <span>New max</span><b>+${XP.pr}</b>
+      <span>Chakra Control, all three sets (every other day, no streak bonus)</span><b>+${E.CHAKRA.xp}</b>
       <span>Rest day</span><b>+${XP.rest}</b>
       <span>Streak 7 / 14 / 30 / 60 days</span><b>×1.1 / 1.2 / 1.3 / 1.5</b>
       <span>Missed groove day</span><b class="neg">−${XP.missGtg}, streak reset</b>
@@ -4947,6 +5035,7 @@ document.addEventListener('click', e=>{
   if(DAY_BOUND.test(act) && dayRolled()) return;
   if(act && act.startsWith('revive-')){ reviveAction(act); return; }
   if(act && act.startsWith('rw-')){ restAction(act, el); return; }
+  if(act && act.startsWith('ck-')){ chakraAction(act); return; }
   if(act && act.startsWith('late-')){ lateAction(act, el); return; }
   if(act==='kg'){ const C=lastC; if(!C) return; const ex=el.dataset.ex, k=C.today+'|'+ex, v=Math.max(0, Math.min(E.LOAD.cap, kgNow(C, ex)+Number(el.dataset.d)*E.LOAD.step)); ui.kg[k]=v;
     const t=C.todayRec; if(t && t.plan.type==='test'){ const p=t.info.per.find(x=>x.ex===ex); if(p && !p.sets.length){ const m=v>0?(C.wmax[ex]||{})[v]:C.maxes[ex]; ui.reps['test-'+ex]=m!=null?m:10; } }

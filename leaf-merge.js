@@ -7,7 +7,7 @@
    - Everything else (settings, prefs, media, timer, weigh-ins, sleep nights): the latest edit wins.
      A sleep night can only be entered or changed on the morning it belongs to, so there is nothing to join.
    - Except inside the settings: purchases (shop.owned, shop.buys) and used protection scrolls (scrolls.used) are
-     only ever added, never taken back (so are revives and claimed side-quest rewards, quests.claimed), so whichever copy wins keeps
+     only ever added, never taken back (so are revives, claimed side-quest rewards, quests.claimed, and Chakra Control sets, chakra.log), so whichever copy wins keeps
      every one either copy holds. A device that was
      away for a day can then never wipe out what the other device bought or used meanwhile. */
 (function(root, factory){
@@ -126,7 +126,10 @@ function keepAppendOnly(path, win, lose){
   /* a revive is spent for good: a device that hadn't seen it must not lose it */
   const wRv = Array.isArray(win.revives) ? win.revives : [], lRv = Array.isArray(lose.revives) ? lose.revives : [];
   const rKey = r => JSON.stringify(isObj(r) ? [r.date, r.days] : r), rvHave = new Set(wRv.map(rKey)), addRv = lRv.filter(r => isObj(r) && !rvHave.has(rKey(r)));
-  if(!addBuys.length && !addOwned.length && !addUsed.length && !addCl.length && !addDl.length && !addRv.length) return win;
+  /* Chakra Control sets: the higher count of each day */
+  const wCk = isObj(win.chakra) && isObj(win.chakra.log) ? win.chakra.log : {}, lCk = isObj(lose.chakra) && isObj(lose.chakra.log) ? lose.chakra.log : {};
+  const addCk = Object.keys(lCk).filter(k => Number.isInteger(lCk[k]) && lCk[k] > (Number.isInteger(wCk[k]) ? wCk[k] : 0));
+  if(!addBuys.length && !addOwned.length && !addUsed.length && !addCl.length && !addDl.length && !addRv.length && !addCk.length) return win;
   const out = Object.assign({}, win);
   if(addBuys.length || addOwned.length){
     out.shop = Object.assign({}, ws);
@@ -135,6 +138,7 @@ function keepAppendOnly(path, win, lose){
   }
   if(addUsed.length) out.scrolls = Object.assign({}, isObj(win.scrolls) ? win.scrolls : {}, {used:Object.assign({}, lUsed, wUsed)});
   if(addCl.length) out.quests = Object.assign({}, isObj(win.quests) ? win.quests : {}, {claimed:Object.assign({}, lCl, wCl)});
+  if(addCk.length){ const log = Object.assign({}, wCk); addCk.forEach(k => { log[k] = lCk[k]; }); out.chakra = Object.assign({}, isObj(win.chakra) ? win.chakra : {}, {log}); }
   if(addDl.length) out.deloads = wDl.concat(addDl).sort((a, b) => (isObj(a) && isObj(b) && a.start !== b.start) ? (a.start < b.start ? -1 : 1) : 0);
   if(addRv.length) out.revives = wRv.concat(addRv).sort((a, b) => (isObj(a) && isObj(b) && a.date !== b.date) ? (a.date < b.date ? -1 : 1) : 0);
   return out;

@@ -112,3 +112,8 @@ test('settings: whichever copy wins keeps every purchase and every used scroll e
   assert.deepEqual(dl.deloads, [{start:'2026-11-16'}, {start:'2026-12-20'}], 'deload weeks are kept from both, once each, in order');
   assert.deepEqual(dl.goals, [], 'goals can be removed, so they follow the winner');
 });
+
+test('settings: Chakra Control sets keep the higher count of each day', () => {
+  const m = M.keepAppendOnly('leaf/main', {name:'a', chakra:{log:{'2026-12-31':1, '2027-01-02':3}}}, {chakra:{log:{'2026-12-31':3, '2027-01-02':1, '2027-01-04':2}}});
+  assert.deepEqual(m.chakra.log, {'2026-12-31':3, '2027-01-02':3, '2027-01-04':2}); assert.equal(m.name, 'a');
+});

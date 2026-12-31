@@ -1051,3 +1051,30 @@ test('the Yesterday card takes the sets really done, says what it saved, and "No
   await until(async () => !(await N.page.locator('#late-card').count()), 'the card to go');
   await N.close(); noErrors();
 });
+
+test('Chakra Control: three guided sets inside the Workout Scroll, a set can be stopped, and the next day is a day off', async () => {
+  const t0 = at('2026-12-31', 15), B = await fresh('chakra', {now:t0, viewport:{width:390, height:844}});
+  await calm(B); await closeScenes(B);
+  const sc = await openScroll(B, 'work'), box = sc.locator('.ck'), log = async () => ((await B.docs())['leaf/main'].chakra || {}).log;
+  mkdirSync(TMP + 'shots', {recursive:true});
+  await box.locator('[data-act="ck-how"]').click(); await box.scrollIntoViewIfNeeded(); await B.page.screenshot({path:TMP + 'shots/chakra-idle.png'});
+  await box.locator('[data-act="ck-start"]').click(); await B.setTime(t0 + 5000);
+  await until(async () => /Hold/.test(await box.textContent()), 'the hold');
+  await box.scrollIntoViewIfNeeded(); await B.page.screenshot({path:TMP + 'shots/chakra-live.png'});
+  await box.locator('[data-act="ck-stop"]').click(); assert.equal(await log(), undefined, 'a stopped set is not counted');
+  let now = t0 + 60000;
+  for(let k = 1; k <= 3; k++){
+    await B.setTime(now); await box.locator('[data-act="ck-start"]').click(); await B.setTime(now += 30000); await sleep(250);
+    assert.ok(((await log()) || {})['2026-12-31'] !== k, 'halfway is not done');
+    await B.setTime(now += 40000);
+    await until(async () => ((await log()) || {})['2026-12-31'] === k, `set ${k} to be saved`);
+  }
+  assert.match(await box.textContent(), /Done · \+5 XP/);
+  await box.scrollIntoViewIfNeeded(); await B.page.screenshot({path:TMP + 'shots/chakra-done.png'});
+  await B.setTime(at('2027-01-01', 9)); await B.page.reload(); await B.page.waitForSelector('.stage'); await calm(B);
+  /* the 1st opens with the month's recap */
+  if(await B.page.locator('[data-act="recap-report"]').count()){ await B.page.click('[data-act="recap-report"]'); await B.page.click('[data-act="report-close"]'); }
+  await calm(B);
+  assert.match(await (await openScroll(B, 'work')).locator('.ck').textContent(), /Rest today · next one tomorrow/);
+  await B.close(); noErrors();
+});

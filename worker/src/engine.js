@@ -107,6 +107,15 @@ export const restFor = (s, d) => ((s && Array.isArray(s.restWeeks)) ? s.restWeek
 export const travelDay = (s, d) => { const r = restFor(s, d), t = r && r.travel; return !!(t && typeof t === 'object' && t.start <= d && d <= t.end); };
 export const revivedDay = (s, area, d) => ((s && Array.isArray(s.revives)) ? s.revives : []).some(r => r && Array.isArray(r.days) && r.days.includes(area + '|' + d));
 
+/* ---------- Chakra Control ----------
+   A small optional drill in the Workout Scroll: one day on, one day off, counted from CHAKRA.from. Three guided sets a
+   day; all three = a flat bonus outside the streak multiplier. Skipping it costs nothing and never touches a streak.
+   Kept in settings.chakra.log: {date: sets done, 1 to 3}. */
+export const CHAKRA = {from:'2026-12-31', sets:3, xp:5};
+export const chakraDay = d => d >= CHAKRA.from && Math.round((dayStartMs(d) - dayStartMs(CHAKRA.from)) / 86400000) % 2 === 0;
+const chakraSets = (s, d) => { const l = (s && isObj(s.chakra) && isObj(s.chakra.log)) ? s.chakra.log : {}, n = l[d]; return (chakraDay(d) && Number.isInteger(n) && n > 0) ? Math.min(CHAKRA.sets, n) : 0; };
+export const chakraXp = (s, d) => chakraSets(s, d) >= CHAKRA.sets ? CHAKRA.xp : 0;
+
 function splitByDay(a, b){
   const out = []; let st = a;
   while(st < b){ const d = dateAt(st); const e = Math.min(b, dayStartMs(addDays(d, 1))); out.push({date:d, start:st, end:e}); st = e; }
@@ -343,6 +352,7 @@ export function computeAll(data, nowMs, opts){
       bonus.forEach(id => { xp += CHALLENGES[id].xp; awards.push({key:id, sensei:id, date:d, week:wk, xp:CHALLENGES[id].xp, title:CHALLENGES[id].title}); });
       const srec = study.days[d];
       const cm = comboMatches(srec ? srec.hours : [], sets); info.combo = cm.n; xp += cm.n * STUDY.combo;
+      xp += chakraXp(s, d);
       const before = total;
       if(srec){ total = Math.max(0, total + srec.xp); if(srec.award) awards.push(study.awards.find(a => a.date === d)); }
       total = Math.max(0, total + xp);

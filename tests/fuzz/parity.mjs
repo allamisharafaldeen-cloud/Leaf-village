@@ -23,6 +23,7 @@ function village(span){
   if(chance(.5)){ s.oncall = []; for(let i = 0; i < int(1, 8); i++) s.oncall.push(E.addDays(START, int(0, span))); s.oncall = [...new Set(s.oncall)].sort(); }
   if(chance(.4)){ s.restWeeks = []; for(let i = 0; i < int(1, 2); i++){ const a = E.addDays(START, int(5, span)), n = int(0, 6), r = {start:a, end:E.addDays(a, n), exam:E.addDays(a, -1)}; if(chance(.5)) r.travel = {start:a, end:E.addDays(a, Math.min(n, int(0, 2)))}; s.restWeeks.push(r); } }
   if(chance(.4)){ s.revives = []; for(let i = 0; i < int(1, 3); i++) s.revives.push({date:E.addDays(START, span), price:pick([0, 3000]), days:Array.from({length:int(1, 4)}, () => `${pick(['workout', 'study'])}|${E.addDays(START, int(0, span))}`)}); }
+  if(chance(.6)){ s.chakra = {log:{}}; for(let i = 0; i <= span; i++) if(chance(.5)) s.chakra.log[E.addDays(START, i)] = int(1, 3); }
   if(chance(.35)){ s.deloads = []; for(let i = 0; i < int(1, 2); i++) s.deloads.push({start:E.addDays(START, int(0, span))}); }
   if(chance(.4)){ s.swaps = []; for(let i = 0; i < int(1, 3); i++){ const a = E.addDays(START, int(0, span - 2)); s.swaps.push({a, b:E.addDays(a, 1), created:iso(a, 7)}); } }
   if(chance(.6)){ s.scrolls = {used:{}}; for(let i = 0; i < int(1, 10); i++) s.scrolls.used[`${pick(['workout', 'study', 'sleep'])}|${E.addDays(START, int(0, span))}`] = pick(['common', 'rare', 'forbidden']); }

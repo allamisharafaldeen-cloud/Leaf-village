@@ -12,7 +12,7 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
 - Data lives on each device (IndexedDB) and syncs through the Cloudflare Worker. Pictures, videos and sounds you add
   stay on the device you added them on.
 - Sync rules: logged sets and study minutes from two devices are always joined. Settings: the latest edit wins,
-  except purchases, used scrolls, claimed quests and deload weeks, which are never lost whichever device edits last.
+  except purchases, used scrolls, claimed quests, Chakra Control sets and deload weeks, which are never lost whichever device edits last.
 - Settings → Backup exports everything (except your own pictures/videos) to a .json file. Import restores it.
 
 - The Mission tab holds only the stage, the sensei and the three scrolls. Every card with news or a question sits on top of
@@ -43,6 +43,11 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
   Usual time = the median; drift = the average distance from it. Score = 100 − the average of the two drifts in
   minutes (85+ Like clockwork, 70+ Steady, 50+ Uneven, below Irregular). Needs 5 nights with both times; on-call
   nights are left out. The chart shows each night as a bar from falling asleep to waking.
+- **Chakra Control** (bottom of the Workout Scroll): pelvic floor drill, one day on, one day off, counted from 31 Dec 2026
+  (the days are fixed: a skipped day does not move the next one). Three guided sets of 10 with a growing and shrinking
+  ring. Levels: 3 s, 5 s, then 8 s with 10 quick ones at the end of the last set; up one level after every 7 finished
+  days. Optional: all three sets give a flat +5 XP, skipping costs nothing and touches no streak. Leaving the app
+  pauses the set. Kept in settings.chakra.log; numbers in CHAKRA (both engines).
 - **One-time swap**: trade today's mission with tomorrow's, this week only.
 - **On call** (Mission tab, 2 a week, today only): the day counts like an exam day: what you do still earns, nothing
   missed costs XP or breaks a streak, and no scroll is used.

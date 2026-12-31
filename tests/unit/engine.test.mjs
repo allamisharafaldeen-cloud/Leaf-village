@@ -1286,3 +1286,21 @@ test('Rest Week offer: after an exam, within 7 days, once per exam, never before
   V.settings.restWeeks = [{start:'2026-11-12', end:'2026-11-14', exam:'2026-11-11'}];
   assert.equal(offer('2026-11-15'), null, 'used');
 });
+
+test('Chakra Control: every other day from 31 Dec 2026, a flat bonus for all three sets, no streak touched, both engines agree', () => {
+  assert.deepEqual(['2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03','2027-01-04'].map(E.chakraDay), [false, true, false, true, false, true]);
+  const now = at('2027-01-03', 9), V = village(), A = E.compute(V, now), with_ = log => { const x = clone(V); x.settings.chakra = {log}; return x; };
+  const B = E.compute(with_({'2026-12-31':3, '2027-01-02':2, '2027-01-01':3}), now);
+  assert.equal(day(B, '2026-12-31').xp - day(A, '2026-12-31').xp, 5, 'three sets pay');
+  assert.equal(day(B, '2027-01-02').xp, day(A, '2027-01-02').xp, 'two sets do not');
+  assert.equal(day(B, '2027-01-01').xp, day(A, '2027-01-01').xp, 'an off day never pays');
+  assert.deepEqual(B.days.map(d => [d.status, d.streak]), A.days.map(d => [d.status, d.streak]));
+  const W = computeAll(with_({'2026-12-31':3, '2027-01-02':2, '2027-01-01':3}), now);
+  assert.equal(W.total, B.total);
+  const log = {}; for(let i = 0; i < 7; i++) log[E.addDays('2026-12-31', i * 2)] = 3;
+  const I = d => E.chakraInfo({chakra:{log}}, d);
+  assert.equal(I('2027-01-12').level, 1, 'the seventh day itself is still level 1'); assert.equal(I('2027-01-14').level, 2); assert.equal(I('2027-01-14').plan.hold, 5);
+  const c = E.cleanBackup(Object.assign(with_({'2026-12-31':3, 'x':1, '2027-01-02':9}), {app:'The Leaf Village'}), now);
+  if(c.ok) assert.deepEqual(c.data.settings.chakra, {log:{'2026-12-31':3}});
+  else assert.fail('the backup was refused');
+});

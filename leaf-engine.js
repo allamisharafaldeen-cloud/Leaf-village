@@ -136,6 +136,22 @@ const restFor = (s, d) => ((s && Array.isArray(s.restWeeks)) ? s.restWeeks : [])
 const travelDay = (s, d) => { const r = restFor(s, d), t = r && r.travel; return !!(t && typeof t === 'object' && t.start <= d && d <= t.end); };
 const revivedDay = (s, area, d) => ((s && Array.isArray(s.revives)) ? s.revives : []).some(r => r && Array.isArray(r.days) && r.days.includes(area + '|' + d));
 
+/* ---------- Chakra Control ----------
+   A small optional drill in the Workout Scroll: one day on, one day off, counted from CHAKRA.from. Three guided sets a
+   day; all three = a flat bonus outside the streak multiplier. Skipping it costs nothing and never touches a streak.
+   Kept in settings.chakra.log: {date: sets done, 1 to 3}. */
+const CHAKRA = {from:'2026-12-31', sets:3, reps:10, xp:5, up:7, levels:[{hold:3, quick:0}, {hold:5, quick:0}, {hold:8, quick:10}]};
+const chakraDay = d => d >= CHAKRA.from && Math.round((dayStartMs(d) - dayStartMs(CHAKRA.from)) / 86400000) % 2 === 0;
+const chakraSets = (s, d) => { const l = (s && isObj(s.chakra) && isObj(s.chakra.log)) ? s.chakra.log : {}, n = l[d]; return (chakraDay(d) && Number.isInteger(n) && n > 0) ? Math.min(CHAKRA.sets, n) : 0; };
+const chakraXp = (s, d) => chakraSets(s, d) >= CHAKRA.sets ? CHAKRA.xp : 0;
+/* today's drill: a level goes up after every CHAKRA.up finished days, never in the middle of a day */
+function chakraInfo(s, d){
+  const l = (s && isObj(s.chakra) && isObj(s.chakra.log)) ? s.chakra.log : {};
+  const full = Object.keys(l).filter(k => isDate(k) && k < d && chakraSets(s, k) >= CHAKRA.sets).length;
+  const level = Math.min(CHAKRA.levels.length, 1 + Math.floor(full / CHAKRA.up));
+  return {on:chakraDay(d), done:chakraSets(s, d), full, level, plan:CHAKRA.levels[level - 1], toNext:level < CHAKRA.levels.length ? level * CHAKRA.up - full : 0};
+}
+
 /* split a time span into per-day pieces (local midnight boundaries) */
 function splitByDay(a, b){
   const out = []; let st = a;
@@ -425,6 +441,7 @@ function compute(data, nowMs){
       bonus.forEach(id => { xp += CHALLENGES[id].xp; awards.push({key:id, sensei:id, date:d, week:wk, xp:CHALLENGES[id].xp, title:CHALLENGES[id].title}); });
       const srec = study.days[d];
       const cm = comboMatches(srec ? srec.hours : [], sets); info.combo = cm.n; xp += cm.n*STUDY.combo;
+      xp += chakraXp(s, d);
       if(d === today && plan.type !== 'rest'){ cm.free.forEach(h => { if(now >= h && now <= h + STUDY.comboWindow) readyUntil = Math.max(readyUntil, h + STUDY.comboWindow); }); }
       const beforeTotal = total;
       if(srec){ total = Math.max(0, total + srec.xp); if(srec.award) awards.push(study.awards.find(a => a.date === d)); }
@@ -682,6 +699,11 @@ function cleanBackup(d, nowMs){
   if(s.revives !== undefined){
     const rv = revivesOf(s);
     if(!Array.isArray(s.revives) || rv.length !== s.revives.length){ s.revives = rv; fixed++; }
+  }
+  if(s.chakra !== undefined){
+    const l = (isObj(s.chakra) && isObj(s.chakra.log)) ? s.chakra.log : null, keep = {};
+    if(l) Object.keys(l).forEach(k => { if(isDate(k) && Number.isInteger(l[k]) && l[k] > 0 && l[k] <= CHAKRA.sets) keep[k] = l[k]; });
+    if(!l || Object.keys(keep).length !== Object.keys(l).length){ s.chakra = {log:keep}; fixed++; }
   }
   if(s.oncall !== undefined){
     const oc = Array.isArray(s.oncall) ? [...new Set(s.oncall.filter(isDate))].sort() : [];
@@ -1522,6 +1544,7 @@ function hokageBook(C){
 }
 
 return {
+  CHAKRA, chakraDay, chakraInfo,
   REVIVE, revivesOf, reviveInfo, revivedDay, REST, restOffer, restFor, travelDay,
   QUESTS, sideQuests, onCallDay, LOAD, kgOf, meets, deloadOf, plateau, DELOAD, goalForecast, e1rm, bwAt, suggestKg, strengthNow, monthBwTest,
   hokageBook, SCROLL_FROM, scrollUsed, SCROLL, scrollBook, SHOP_ITEMS,
