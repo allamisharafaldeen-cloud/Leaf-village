@@ -10,7 +10,8 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SOURCES = ['index.html', 'platform.js', 'leaf-engine.js', 'leaf-merge.js', 'sw.js', 'manifest.webmanifest', 'tools/build_open.py'];
 const read = f => readFileSync(ROOT + f, 'utf8');
 
-test('open/ is built from the current app (run: python3 tools/build_open.py)', () => {
+/* frozen on 31 Dec 2026: the copy is not used, so it is no longer rebuilt with the app */
+test('open/ is built from the current app (run: python3 tools/build_open.py)', {skip:'the friends\' copy is frozen'}, () => {
   const h = createHash('sha256');
   for(const f of SOURCES){ h.update(f); h.update(readFileSync(ROOT + f)); }
   assert.equal(read('open/.source-hash').trim(), h.digest('hex').slice(0, 16));

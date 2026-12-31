@@ -331,6 +331,10 @@ body.has-bg .chal{background:var(--paper-glass)}
 .sstreak span{font-size:9.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--on-image-muted)}
 .sstreak.cold{opacity:.75}
 .sstreak.second{top:128px}
+.revive-list{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+.revive-list li{display:flex; flex-direction:column; gap:2px; font-size:14px}
+.revive-list li>b{font-size:15px}
+.late-tag{display:inline-block; font-size:10px; line-height:1}
 .exam-banner{display:flex; flex-direction:column; gap:2px; padding:11px 14px; border-radius:12px; background:var(--exam); color:#fff; border:2px solid var(--panel); box-shadow:3px 3px 0 var(--panel)}
 .exam-banner b{font-family:var(--f-display); font-weight:400; font-size:17px}
 .exam-banner span{font-size:13px; opacity:.92}
@@ -1834,7 +1838,7 @@ function missionCard(C){
   }
   const m=missionMeta(t.plan, C);
   const xpLine = `<span class="xp-chip ${t.xp<0?'neg':'pos'}">Today ${signed(t.xp)} XP${(t.status==='done'||t.status==='rest') && mult(t.streak)>1 ? ` · ×${mult(t.streak)} streak` : ''}</span>`;
-  const deadline = t.status==='open' ? `<div class="deadline">Finish before midnight or lose ${t.plan.type==='test'?XP.missTest:XP.missGtg} XP and your streak.</div>` : t.status==='exam' ? `<div class="deadline">Exam week · today is optional and your workout streak is frozen.</div>` : '';
+  const deadline = t.status==='open' ? `<div class="deadline">Finish before midnight or lose ${t.plan.type==='test'?XP.missTest:XP.missGtg} XP and your streak.</div>` : t.travel ? `<div class="deadline">Rest Week · you are travelling, so your workout streak is frozen today.</div>` : t.status==='exam' ? `<div class="deadline">Exam week · today is optional and your workout streak is frozen.</div>` : '';
   let body='';
   const dlNote = t.plan.deload ? `<p class="kgnote deload-note">Deload week until ${esc(shortDate(E.addDays(E.deloadOf(s, C.today).start, 6)))}: half the sets, lighter reps, no Friday test. Easy on purpose, so the strength can show next week.</p>` : '';
   if(t.plan.type==='rest'){
@@ -1948,18 +1952,27 @@ function lateCard(C){
   const L=E.lateLog(C); if(!L) return '';
   const r=L.rec, i=r.info, head=`<section class="card" id="late-card"><div class="section-head"><h2>Yesterday</h2><span class="eyebrow">${esc(shortDate(L.date))}</span></div>`;
   const p=(txt)=>`<p class="muted" style="margin:0;font-size:13.5px">${txt}</p>`;
-  if(L.blocked) return `${head}${p(`You already added a forgotten day this week. The next time is ${esc(shortDate(L.again))}.`)}</section>`;
+  if(L.has===false && S().lateNo===L.date) return '';
+  const no=`<button class="linkbtn" data-act="late-no">${L.blocked?'OK, hide this':"No, I didn't train"}</button>`;
+  if(L.blocked) return `${head}${p(`You already added a forgotten day this week. The next time is ${esc(shortDate(L.again))}.`)}${no}</section>`;
   const undo = L.has ? `<button class="linkbtn${ui.confirm==='late-undo'?' warn':''}" data-act="late-undo">${ui.confirm==='late-undo'?'Tap again to remove them':'Remove the sets I added'}</button>` : '';
-  if(r.status==='done') return `${head}${p('Added. Your streak counts yesterday.')}${undo}</section>`;
+  if(r.status==='done') return `${head}${p(lateResult(C, L.date))}${undo}</section>`;
   let body;
   if(r.plan.type==='test'){
     body = p('It was a test day. Enter the reps you really did, set by set.') + i.per.filter(x=>x.sets.length<i.sets).map(x=>{ const key='late-'+x.ex; if(ui.reps[key]==null) ui.reps[key]=x.sets.length?x.sets[x.sets.length-1].reps:(C.maxes[x.ex]||10);
       return `<div class="test-ex"><header><b>${esc(exName(x.ex))}</b><span class="muted num">set ${x.sets.length+1} of ${i.sets}${x.load?` · +${+x.load} kg`:''}</span></header>${stepper(key,'reps')}<button class="btn chakra-btn" data-act="late-set" data-ex="${x.ex}" data-key="${key}">Add set ${x.sets.length+1}</button></div>`; }).join('');
   } else {
-    const need=lateNeed(r).map(n=>`${n.n} × ${n.reps} ${esc(exName(n.ex).toLowerCase())}${n.kg?` at +${+n.kg} kg`:''}`).join(' and ');
-    body = p('Trained but forgot to log it? Only tick this if you really did the sets.') + `<button class="btn chakra-btn" data-act="late-min">${ui.confirm==='late-min'?'Tap again to confirm':`I did the minimum: ${need}`}</button>`;
+    body = p('Did you train yesterday and forget to log it? Enter what you really did.') + lateNeed(r).map(n=>{
+      const kn='late-n-'+n.ex, kr='late-r-'+n.ex; if(ui.reps[kn]==null) ui.reps[kn]=n.n; if(ui.reps[kr]==null) ui.reps[kr]=n.reps;
+      return `<div class="test-ex"><header><b>${esc(exName(n.ex))}</b><span class="muted num">needs ${n.n} × ${n.reps}${n.kg?` · +${+n.kg} kg`:''}</span></header>${stepper(kn,'sets')}${stepper(kr,'reps in each set')}</div>`; }).join('')
+      + `<button class="btn chakra-btn" data-act="late-min">${ui.confirm==='late-min'?'Tap again to confirm':'Add this to yesterday'}</button>`;
   }
-  return `${head}${body}${undo}</section>`;
+  return `${head}${body}${L.has?undo:no}</section>`;
+}
+/* what adding yesterday did: the streak it saved, and a scroll that is no longer needed */
+function lateResult(C, d){
+  const used=((S().scrolls||{}).used||{})['workout|'+d], KIND={common:'workout scroll', rare:'Rare scroll', forbidden:'Forbidden Scroll'};
+  return `Added. Your streak is <b>${C.streak} ${C.streak===1?'day':'days'}</b> and yesterday counts.${KIND[used]?` The ${KIND[used]} that had covered it is back with you.`:''}`;
 }
 /* the sets still missing from a groove day's minimum, at its target */
 function lateNeed(r){
@@ -1983,10 +1996,107 @@ function lateAction(act, el){
   if(act==='late-set'){ const reps=Math.round(ui.reps[el.dataset.key]||0); if(reps<1){ toast('Add at least one rep.'); return; }
     const x=L.rec.info.per.find(p=>p.ex===el.dataset.ex); if(!x||x.sets.length>=L.rec.info.sets) return;
     addLate([{ex:x.ex, reps, kg:x.load||0}]); return; }
+  if(act==='late-no'){ const s=clone(S()); s.lateNo=L.date; save('settings', null, s); return; }
+  if(act==='late-min'){
+    const list=[]; lateNeed(L.rec).forEach(n=>{ const sets=clamp(Math.round(ui.reps['late-n-'+n.ex]||0),0,10), reps=Math.round(ui.reps['late-r-'+n.ex]||0); if(reps>0) for(let k=0;k<sets;k++) list.push({ex:n.ex, reps, kg:n.kg}); });
+    if(!list.length){ toast('Add at least one set.'); return; }
+    if(!confirmTap(act)) return;
+    addLate(list); lateNeed(L.rec).forEach(n=>{ delete ui.reps['late-n-'+n.ex]; delete ui.reps['late-r-'+n.ex]; }); render(); return;
+  }
   if(!confirmTap(act)) return;
-  if(act==='late-min'){ const list=[]; lateNeed(L.rec).forEach(n=>{ for(let k=0;k<n.n;k++) list.push(n); }); addLate(list); return; }
   if(act==='late-undo'){ const day=clone(getDay(L.date)); if(!day||!day.sets) return; day.sets=day.sets.filter(x=>!x.late); save('days', L.date, day); SFX.play('undo'); toast('Removed'); }
 }
+
+/* a broken workout or study streak, what broke it, and the Reanimation Jutsu that can bring it back */
+const AREA_NAME={workout:'Workout', study:'Study'};
+const reviveKeys = R => R.areas.filter(a=>a.ok).flatMap(a=>a.days.map(d=>a.area+'|'+d));
+function revivePreview(R, C){
+  const key=C.today+R.lastMissed+reviveKeys(R).join()+dataRev; if(revivePreview.key===key) return revivePreview.val;
+  const d=engineData(), s=clone(d.settings); s.revives=(s.revives||[]).concat([{date:C.today, price:R.price, days:reviveKeys(R)}]);
+  const X=E.compute(Object.assign({}, d, {settings:s}), Date.now());
+  revivePreview.key=key; return revivePreview.val={workout:X.streak, study:X.study.streak};
+}
+function reviveCard(C){
+  if(state.readOnly) return '';
+  const R=E.reviveInfo(C); if(!R || (S().reviveNo && S().reviveNo>=R.lastMissed)) return '';
+  const can=reviveKeys(R).length>0, V=can?revivePreview(R,C):{}, bal=can&&R.price?E.shop(C).balance:0, L=E.lateLog(C);
+  const days=l=>l.map(d=>esc(shortDate(d))).join(', ');
+  const rows=R.areas.map(a=>`<li><b>${AREA_NAME[a.area]} · ${a.lost} days</b><span>Missed ${days(a.days)}. ${a.ok?`Comes back as <b>${V[a.area]} days</b>.`:`That is ${a.days.length} days; it can cover up to ${R.max}.`}</span></li>`).join('');
+  const own = L && !L.blocked && !L.has && L.rec.status==='missed' && S().lateNo!==L.date ? '<p class="muted small">Trained yesterday? Add it on the Yesterday card first. That is free and earns its XP.</p>' : '';
+  const act = !can ? '' : !R.ready ? `<p class="muted small">The Reanimation Jutsu works once in 90 days. The next time is ${esc(longDate(R.next))}.</p>`
+    : R.price>bal ? `<p class="muted small">The Reanimation Jutsu costs ${fmt(R.price)} Ryō. You have ${fmt(bal)}.</p>`
+    : `<button class="btn chakra-btn" data-act="revive-go">${ui.confirm==='revive-go'?'Tap again to confirm':`Reanimation Jutsu · ${R.price?fmt(R.price)+' Ryō':'free, the first time'}`}</button>
+      <p class="muted small">The missed days turn into frozen days: they add nothing to the streak, and the XP they cost you comes back. Once in 90 days.</p>`;
+  return `<section class="card" id="revive-card"><div class="section-head"><h2>Streak broken</h2><span class="eyebrow">Last 7 days</span></div>
+    <ul class="revive-list">${rows}</ul>${own}${act}<button class="linkbtn" data-act="revive-no">${ui.confirm==='revive-no'?'Tap again to let it go':'Let it go'}</button></section>`;
+}
+function reviveAction(act){
+  const C=lastC, R=C&&E.reviveInfo(C); if(!R||state.readOnly) return;
+  if(!confirmTap(act)) return;
+  const s=clone(S());
+  if(act==='revive-no'){ s.reviveNo=R.lastMissed; save('settings', null, s); return; }
+  const days=reviveKeys(R); if(!days.length || !R.ready || (R.price && R.price>E.shop(C).balance)) return;
+  s.revives=E.revivesOf(s).concat([{date:C.today, price:R.price, days}]); s.reviveNo=R.lastMissed; save('settings', null, s);
+  SFX.play('promo'); try{ FX.leafBurst(); }catch(e){}
+  toast(`Reanimation Jutsu! ${R.areas.filter(a=>a.ok).map(a=>`${AREA_NAME[a.area]} streak: ${a.area==='workout'?lastC.streak:lastC.study.streak} days`).join(' · ')}`, 5000);
+}
+
+/* Rest Week: days off after an exam. The offer shows on the Mission tab the day after, the rest lives here too */
+const restWeeks = () => (Array.isArray((S()||{}).restWeeks)?S().restWeeks:[]).filter(r=>r && E.isDate(r.start) && E.isDate(r.end));
+const inDates = (v,a,b) => E.isDate(v) && v>=a && v<=b ? v : a;
+function restCard(C, onMission){
+  const today=C.today, cur=restWeeks().find(r=>r.end>=today), O=E.restOffer(C);
+  if(onMission && !cur && (!O || state.readOnly || S().restNo===O.exam)) return '';
+  let body='', eyebrow='After an exam';
+  if(cur){
+    const on=cur.start<=today, len=daysBetween(cur.start,cur.end)+1, T=cur.travel;
+    eyebrow = on ? `Day ${daysBetween(cur.start,today)+1} of ${len}` : 'Scheduled';
+    body=`<p class="notice">${on?'Your study streak is frozen':`Your study streak freezes from ${esc(longDate(cur.start))}`} until ${esc(longDate(cur.end))}. Workouts and sleep still count, and any study still earns XP.</p>`;
+    if(T) body+=`<p class="notice">Travelling ${esc(shortDate(T.start))}${T.end>T.start?` to ${esc(shortDate(T.end))}`:''}: workouts are frozen too.</p>`;
+    if(!state.readOnly){
+      if(!T){ const a=on?today:cur.start, st=inDates(ui.travelStart,a,cur.end), max=Math.min(E.REST.travel, daysBetween(st,cur.end)+1), n=clamp(ui.travelLen||max,1,max);
+        body+=`<div class="form-grid"><label class="field"><span>Travelling? No bar from</span><input id="travel-start" type="date" min="${a}" max="${cur.end}" value="${st}"></label></div>
+          <div class="chips">${Array.from({length:max},(_,i)=>`<button type="button" class="chip" data-act="rw-tlen" data-v="${i+1}" aria-pressed="${n===i+1}">${i+1} ${i?'days':'day'}</button>`).join('')}</div>
+          <button class="btn small" data-act="rw-travel">${ui.confirm==='rw-travel'?'Tap again to confirm':'Freeze workouts for the trip'}</button>`; }
+      else if(T.start>today) body+=`<button class="linkbtn" data-act="rw-tcancel">${ui.confirm==='rw-tcancel'?'Tap again to cancel the trip':'Cancel the trip'}</button>`;
+      if(!on || cur.end>today) body+=`<button class="linkbtn" data-act="rw-end">${ui.confirm==='rw-end'?`Tap again to ${on?'end it after today':'cancel it'}`:on?'End Rest Week early':'Cancel Rest Week'}</button>`;
+    }
+  } else if(O && !state.readOnly){
+    const st=inDates(ui.restStart,O.from,O.last), n=ui.restLen||5;
+    body=`<p class="muted small">${esc(O.name)} is over. Take a real break: your study streak freezes, while workouts and sleep still count. Start it by ${esc(longDate(O.last))}.</p>
+      <div class="form-grid"><label class="field"><span>Starts</span><input id="rw-start" type="date" min="${O.from}" max="${O.last}" value="${st}"></label></div>
+      <div class="chips">${[3,4,5,6,7].map(k=>`<button type="button" class="chip" data-act="rw-len" data-v="${k}" aria-pressed="${n===k}">${k} days</button>`).join('')}</div>
+      <button class="btn chakra-btn" data-act="rw-start">${ui.confirm==='rw-start'?'Tap again to confirm':`Start Rest Week · until ${esc(shortDate(addDays(st,n-1)))}`}</button>
+      ${onMission?'<button class="linkbtn" data-act="rw-no">Not this time</button>':''}`;
+  } else body='<p class="muted small">3 to 7 days off studying, with the study streak frozen. Each exam unlocks one, to start within 7 days after it. Set your exam in the countdown above, and the offer appears on the Mission tab the day after.</p>';
+  return `<section class="card" id="rest-card"><div class="section-head"><h2>Rest Week</h2><span class="eyebrow">${eyebrow}</span></div>${body}</section>`;
+}
+function restAction(act, el){
+  const C=lastC; if(!C||state.readOnly) return;
+  if(act==='rw-len'){ ui.restLen=Number(el.dataset.v); SFX.play('tick'); render(); return; }
+  if(act==='rw-tlen'){ ui.travelLen=Number(el.dataset.v); SFX.play('tick'); render(); return; }
+  const today=C.today, s=clone(S()), list=clone(restWeeks()), i=list.findIndex(r=>r.end>=today), cur=list[i], put=msg=>{ s.restWeeks=list; save('settings', null, s); toast(msg, 4000); };
+  if(act==='rw-start' || act==='rw-no'){
+    const O=E.restOffer(C); if(!O || cur) return;
+    if(act==='rw-no'){ s.restNo=O.exam; save('settings', null, s); toast('You can still start it in Settings.'); return; }
+    if(!confirmTap(act)) return;
+    const start=inDates(ui.restStart,O.from,O.last), end=addDays(start,clamp(ui.restLen||5,E.REST.min,E.REST.max)-1);
+    list.push({start, end, exam:O.exam}); SFX.play('promo'); put(start===today?`Rest Week started. Your study streak is frozen until ${shortDate(end)}.`:`Rest Week set from ${shortDate(start)} to ${shortDate(end)}`); return;
+  }
+  if(!cur || !confirmTap(act)) return;
+  if(act==='rw-travel' && !cur.travel){
+    const st=inDates(ui.travelStart, cur.start>today?cur.start:today, cur.end), max=Math.min(E.REST.travel, daysBetween(st,cur.end)+1), n=clamp(ui.travelLen||max,1,max);
+    cur.travel={start:st, end:addDays(st,n-1)}; put('Safe travels. Your workout streak is frozen for the trip.'); return;
+  }
+  if(act==='rw-tcancel' && cur.travel && cur.travel.start>today){ delete cur.travel; put('Trip cancelled'); return; }
+  if(act==='rw-end'){
+    if(cur.start>today){ list.splice(i,1); put('Rest Week cancelled'); return; }
+    cur.end=today; if(cur.travel){ if(cur.travel.start>today) delete cur.travel; else if(cur.travel.end>today) cur.travel.end=today; }
+    put('Rest Week ends tonight. Studying counts again tomorrow.');
+  }
+}
+/* the little clock on a day that was logged late */
+const hasLate = rec => !!(rec && (rec.sets||[]).some(x=>x.late));
 
 function weekStrip(C){
   const s=S(), ws=weekStart(C.today), byDate={};
@@ -1998,7 +2108,7 @@ function weekStrip(C){
     if(plan) lab = plan.type==='rest' ? 'REST' : plan.type==='test' ? 'TEST' : plan.type==='combo' ? (plan.exs||[]).map(id=>String(exName(id)).slice(0,1).toUpperCase()).join('+') : (exName(plan.ex).slice(0,4).toUpperCase());
     if(d<s.startDate){ cls='future'; lab='—'; }
     else if(rec){ cls=stCls(rec.status); inner = rec.status==='done'?ico.check : rec.status==='missed'?ico.x : rec.status==='rest'?ico.rest : rec.status==='scroll'?ico.shield : ''; }
-    return `<div class="wd${d===C.today?' is-today':''}"><span>${DOW[k].slice(0,3)}</span><b>${parse(d).getDate()}</b><span class="dot ${cls}">${inner}</span><small>${lab}</small></div>`;
+    return `<div class="wd${d===C.today?' is-today':''}"><span>${DOW[k].slice(0,3)}</span><b>${parse(d).getDate()}</b><span class="dot ${cls}">${inner}</span><small>${lab}${hasLate(rec)?' <span class="late-tag" title="Logged late" role="img" aria-label="Logged late">🕒</span>':''}</small></div>`;
   }).join('');
   return `<section class="card"><div class="section-head"><h2>This week</h2><span class="eyebrow">${esc(shortDate(ws))} – ${esc(shortDate(addDays(ws,6)))}</span></div><div class="week">${cells}</div></section>`;
 }
@@ -2025,6 +2135,7 @@ const STUDY_LINES = {
   late:['The night is late and {left} remain. A little more keeps your streak alive.','Midnight is close, {name}. {left} left, or use your weekly shield if today was truly hard.'],
   rest:['Thursday is for rest, {name}. Let your mind recover; any study today is extra.'],
   exam:['Exam week. Your exams come first, and I will guard your streaks. Good luck, {name}.'],
+  resting:['The exam is behind you, {name}. Rest without guilt; I will guard your study streak.'],
   shield:['Your streak is protected today. Rest, and return stronger tomorrow.'],
   lost:['Yesterday\'s hours fell short. A new day, a new scroll. Begin again.'],
   /* the last 14 days before an exam set in Settings */
@@ -2044,6 +2155,7 @@ function studyLine(C){
   let key;
   if(rec.tgt && rec.tgt.off && rec.mins<=0) key='offday';
   else if(rec.status==='rest') key='rest';
+  else if(rec.resting && rec.status!=='done') key='resting';
   else if(rec.exam && rec.status!=='done') key='exam';
   else if(rec.status==='shield' || rec.status==='scroll') key='shield';
   else if(rec.status==='done') key = rec.mins>=rec.tgt.full ? 'full' : 'done';
@@ -2118,10 +2230,11 @@ function studyCard(C){
   const last=(rec.entries||[]).slice(-1)[0];
   const undo = state.readOnly || !last ? '' : (ui.confirm==='sundo' ? `<button class="linkbtn warn" data-act="st-undo">Tap again to remove ${fmtH(last.min)}</button>` : `<button class="linkbtn" data-act="st-undo">Undo last entry</button>`);
   const shield = canShield(C) ? (ui.confirm==='shield' ? `<button class="btn small ghost shield-btn warn" data-act="st-shield">Tap again to protect today's streak</button>` : `<button class="btn small ghost shield-btn" data-act="st-shield">${ico.shield} Protect my streak today · 1 left this week</button>`) : '';
-  const statusLine = rec.exam && !done ? `<div class="deadline">Exam week · study is optional and your study streak is frozen.</div>`
+  const statusLine = rec.resting && !done && tgt ? `<div class="deadline">Rest Week · your study streak is frozen. Enjoy the break.</div>`
+    : rec.exam && !done ? `<div class="deadline">Exam week · study is optional and your study streak is frozen.</div>`
     : rec.status==='shield' ? `<div class="deadline">${ico.shield} Streak protected today. Hours you log still earn XP.</div>`
     : (tgt && rec.status==='open') ? `<div class="deadline">Reach ${fmtH(tgt.min)} before midnight to keep your study streak.</div>` : '';
-  const progress = off ? `Off-day study · ${fmtH(rec.mins)}` : !tgt ? `Rest day · ${fmtH(rec.mins)}` : done ? `Minimum done · ${fmtH(rec.mins)}` : rec.exam ? `Exam week · ${fmtH(rec.mins)}` : `${fmtH(rec.mins)} of ${fmtH(tgt.min)}`;
+  const progress = off ? `Off-day study · ${fmtH(rec.mins)}` : !tgt ? `Rest day · ${fmtH(rec.mins)}` : done ? `Minimum done · ${fmtH(rec.mins)}` : rec.resting ? `Rest Week · ${fmtH(rec.mins)}` : rec.exam ? `Exam week · ${fmtH(rec.mins)}` : `${fmtH(rec.mins)} of ${fmtH(tgt.min)}`;
   const title = off ? 'Off-Day Study' : tgt ? 'Study Scroll' : 'Study Rest Day';
   const offBtn = (!tgt && isThu && !state.readOnly) ? `<button class="btn chakra-btn" data-act="st-offday">Study on an off day</button><p class="muted" style="margin:0;font-size:13px">8 hours fills the scroll. There's no minimum, so any hour today adds 1 to your study streak.</p>` : '';
   const seal = '学';
@@ -2311,7 +2424,7 @@ function studyMonth(C, ym){
       cls=stCls(rec.status); label = rec.mins ? (Math.round(rec.mins/6)/10).toString().replace(/\.0$/,'')+'h' : '';
       if(rec.status==='shield' || rec.status==='scroll') extra=ico.shield; else if(rec.broke) extra='<em>×</em>';
     } else if(d<=C.today) cls='before';
-    if(!rec && d>C.today && isExam(d)) cls='exam future';
+    if(!rec && d>C.today && (isExam(d) || E.restFor(S()||{}, d))) cls='exam future';
     else if(!tgt && cls!=='before' && !rec) cls='rest future';
     const f = rec && rec.tgt ? clamp(rec.mins/rec.tgt.full,0,1) : rec ? clamp(rec.mins/360,0,1) : 0;
     cells.push(`<span class="sc-cell ${cls}${d===C.today?' today':''}" style="--f:${f.toFixed(2)}" title="${esc(shortDate(d))}${rec?`: ${fmtH(rec.mins)} · ${rec.status}`:''}"><b>${k}</b><small>${label}</small>${extra}</span>`);
@@ -2354,7 +2467,7 @@ function studyStatsView(C){
     <div class="legend"><span><i style="background:var(--study)"></i>Minimum reached</span><span><i style="background:var(--study-soft-ink)"></i>Under minimum</span><span><i style="background:var(--danger)"></i>Missed</span><span><i style="border-top:2px dashed var(--ink);height:0;border-radius:0"></i>Minimum</span></div></section>`;
   const month=`<section class="card"><div class="section-head"><h2>${esc(title)}</h2><span class="month-nav"><button type="button" class="chip" data-act="smonth" data-d="-1"${canPrev?'':' disabled'} aria-label="Previous month">‹</button><button type="button" class="chip" data-act="smonth" data-d="1"${canNext?'':' disabled'} aria-label="Next month">›</button></span></div>
     ${studyMonth(C, ym)}
-    <div class="legend"><span><i style="background:var(--study)"></i>Done</span><span><i style="background:var(--danger)"></i>Missed</span><span><i class="lg-shield"></i>Shield</span><span><i style="background:var(--rest-soft);border:1px solid var(--rest)"></i>Thursday rest</span><span><i style="background:var(--exam)"></i>Exam week</span><span><b style="color:var(--danger)">×</b> streak broke</span></div></section>`;
+    <div class="legend"><span><i style="background:var(--study)"></i>Done</span><span><i style="background:var(--danger)"></i>Missed</span><span><i class="lg-shield"></i>Shield</span><span><i style="background:var(--rest-soft);border:1px solid var(--rest)"></i>Thursday rest</span><span><i style="background:var(--exam)"></i>Exam or rest week</span><span><b style="color:var(--danger)">×</b> streak broke</span></div></section>`;
   const year=`<section class="card"><div class="section-head"><h2>${parse(today).getFullYear()} at a glance</h2></div>${yearOpen?studyYear(C):`<p class="empty">Your year view unlocks after a month of studying, on ${esc(longDate(addDays(st.start,30)))}.</p>`}</section>`;
   const totals=`<section class="card"><h2>Study totals</h2><div class="statrow"><div><b>${fmtH(totalM)}</b><span>studied</span></div><div><b>${doneN}</b><span>${doneN===1?'day':'days'} at minimum</span></div><div><b>${best&&best.mins?fmtH(best.mins):'—'}</b><span>best day</span></div></div><div class="statrow"><div><b>${missN}</b><span>missed</span></div><div><b>${shN}</b><span>${shN===1?'shield':'shields'} used</span></div><div><b>${st.best}</b><span>best streak</span></div></div></section>`;
   return tiles+week+month+year+totals;
@@ -2516,6 +2629,7 @@ const hashStr = str => { let h=2166136261; for(let i=0;i<str.length;i++){ h^=str
 function fillLine(t, v){ return t.replace(/\{(\w+)\}/g,(m,k)=>v[k]!=null?v[k]:m); }
 function senseiLine(C){
   const s=S(), t=C.todayRec; if(!t) return null;
+  if(t.travel) return {id:'jiraiya', text:fillLine('On the road, {name}? Good. A traveller learns what no training ground teaches. Your streak will wait.',{name:(s.name||'ninja')}), key:'exam', label:'Rest Week'};
   if(t.status==='exam') return {id:'hiruzen', text:fillLine(STUDY_LINES.exam[0],{name:(s.name||'ninja')}), key:'exam', label:'Exam week'};
   const id=senseiForDate(s, C.today), L=SENSEI_LINES[id];
   const yesterday=C.days.find(x=>x.date===addDays(C.today,-1));
@@ -2583,7 +2697,7 @@ function rivalCard(C){
   if(!R.on && !last && R.why!=='exam') return '';
   const head=`<div class="say-head"><span class="sensei-av" style="--sc:var(--rk);width:48px;height:48px;font-size:20px" aria-hidden="true">影</span><div style="min-width:0"><b>Shadow clone race</b><span>You this week against you four weeks ago · week of ${esc(shortDate(R.clone))}</span></div></div>`;
   const wrap=body=>`<section class="card say" id="rival-card" style="--sc:${RANKS[C.peak].color};--rk:${RANKS[C.peak].color}" aria-label="Shadow clone race">${head}${last?`<p id="rival-last"><b>${esc(last)}</b></p>`:''}${body}</section>`;
-  if(!R.on) return wrap(R.why==='exam' ? '<p class="muted small">No race in an exam week. It starts again next Sunday.</p>' : '');
+  if(!R.on) return wrap(R.why==='exam' ? '<p class="muted small">No race in an exam or rest week. It starts again next Sunday.</p>' : '');
   const M=[['xp','XP',v=>fmt(v)+' XP'],['repsAll','Reps',v=>fmt(v)+' reps'],['mins','Study',v=>fmtH(v)]];
   let lead=0, trail=0, worst=null;
   M.forEach(([key])=>{ const a=R.me[key], b=R.them[key]; if(a>b) lead++; else if(a<b){ trail++; const gap=(b-a)/Math.max(1,Math.abs(b)); if(!worst || gap>worst.gap) worst={key, gap}; } });
@@ -2695,7 +2809,7 @@ function progressionAction(act){
   } else { save('settings', null, s); SFX.play('tick'); toast(P.changed ? 'Keeping your own settings.' : 'Settings stay as they are.'); }
 }
 function missionView(C){
-  return topbar('', true) + examBanner(C) + ninjaHeader(C) + examCountCard(C) + backupNudge(C) + senseiCard(C) + deloadCard(C) + lateCard(C) + missionCard(C) + progressionCard(C) + studyCard(C) + sleepCard(C);
+  return topbar('', true) + examBanner(C) + ninjaHeader(C) + examCountCard(C) + backupNudge(C) + senseiCard(C) + deloadCard(C) + reviveCard(C) + lateCard(C) + restCard(C, true) + missionCard(C) + progressionCard(C) + studyCard(C) + sleepCard(C);
 }
 
 /* --- charts --- */
@@ -2747,7 +2861,8 @@ function heatmap(C){
     let fill='var(--paper)', stroke='var(--line)', op=1;
     if(rec){ if(rec.status==='done'){fill='var(--leaf)';stroke='var(--leaf)';} else if(rec.status==='missed'){fill='var(--danger)';stroke='var(--danger)';} else if(rec.status==='rest'){fill='var(--rest-soft)';stroke='var(--rest)';} else if(rec.status==='exam'){fill='var(--exam)';stroke='var(--exam)';} else if(rec.status==='scroll'){fill='#f3dc9b';stroke='#c48d1e';} else {fill='var(--chakra-soft)';stroke='var(--chakra)';} }
     else if(d<s.startDate || d>C.today){ op=.45; }
-    cells+=`<rect x="${L+w*(cs+gap)}" y="${k*(cs+gap)}" width="${cs}" height="${cs}" rx="5" style="fill:${fill};stroke:${stroke}" stroke-width="1.2" opacity="${op}"><title>${esc(shortDate(d))}${rec?': '+rec.status:''}</title></rect>`;
+    cells+=`<rect x="${L+w*(cs+gap)}" y="${k*(cs+gap)}" width="${cs}" height="${cs}" rx="5" style="fill:${fill};stroke:${stroke}" stroke-width="1.2" opacity="${op}"><title>${esc(shortDate(d))}${rec?': '+(rec.revived?'revived':rec.travel?'travelling':rec.status):''}${hasLate(rec)?', logged late':''}</title></rect>`;
+    if(hasLate(rec)){ const x=L+w*(cs+gap)+cs/2, y=k*(cs+gap)+cs/2; cells+=`<g style="stroke:#fff;fill:none" stroke-width="1.4" stroke-linecap="round" pointer-events="none"><circle cx="${x}" cy="${y}" r="5.5"/><path d="M${x} ${y-3}V${y}h2.4"/></g>`; }
   }
   const labels=['S','M','T','W','T','F','S'].map((l,k)=>`<text class="ax" x="${L-10}" y="${k*(cs+gap)+cs/2+3.5}" text-anchor="middle">${l}</text>`).join('');
   const months=[0,4,8,11].map(w=>`<text class="ax" x="${L+w*(cs+gap)}" y="${H-3}">${esc(shortDate(addDays(start,w*7)))}</text>`).join('');
@@ -2921,7 +3036,7 @@ function statsView(C){
   let nextTest=''; for(let k=0;k<8;k++){ const d=addDays(C.today,k); if(d>=s.startDate && planFor(s,d).type==='test'){ nextTest=d; break; } }
   const maxCard = `<section class="card"><div class="section-head"><h2>Max test history</h2></div>${lineChart(maxSeries,{label:'Max reps over time'})}${legend}${tested?'':`<p class="empty">Showing your starting maxes. ${nextTest?`First test: ${esc(longDate(nextTest))}.`:''}</p>`}</section>`;
   const wCard = `<section class="card"><div class="section-head"><h2>Bodyweight</h2><span class="eyebrow">kg</span></div>${C.body.length?lineChart([{name:'Weight',color:'var(--rest)',points:C.body.map(b=>({date:b.date,v:b.weight}))}],{tight:true,h:150,label:'Bodyweight over time'}):''}${C.body.length<2?'<p class="empty">One weigh-in so far. Weigh in once a week, same time of day, to see the trend.</p>':''}</section>`;
-  const cal = `<section class="card"><div class="section-head"><h2>Training calendar</h2><span class="eyebrow">12 weeks</span></div>${heatmap(C)}<div class="legend"><span><i style="background:var(--leaf)"></i>Done</span><span><i style="background:var(--rest-soft);border:1px solid var(--rest)"></i>Rest</span><span><i style="background:var(--danger)"></i>Missed</span><span><i style="background:var(--exam)"></i>Exam week</span><span><i style="background:var(--chakra-soft);border:1px solid var(--chakra)"></i>Today</span></div></section>`;
+  const cal = `<section class="card"><div class="section-head"><h2>Training calendar</h2><span class="eyebrow">12 weeks</span></div>${heatmap(C)}<div class="legend"><span><i style="background:var(--leaf)"></i>Done</span><span><i style="background:var(--rest-soft);border:1px solid var(--rest)"></i>Rest</span><span><i style="background:var(--danger)"></i>Missed</span><span><i style="background:var(--exam)"></i>Exam or rest week</span><span><i style="background:var(--chakra-soft);border:1px solid var(--chakra)"></i>Today</span></div></section>`;
   const totals = `<section class="card"><h2>Totals</h2><div class="statrow"><div><b>${fmt(C.totalReps.pullups||0)}</b><span>pull-ups</span></div><div><b>${fmt(C.totalReps.dips||0)}</b><span>dips</span></div><div><b>${C.doneCount}</b><span>missions done</span></div></div><div class="statrow"><div><b>${C.missedCount}</b><span>missed</span></div><div><b>${C.prs.length}</b><span>new maxes</span></div><div><b>${fmt(C.total)}</b><span>total XP</span></div></div>
 </section>`;
   const toggle=`<div class="stats-mode" role="group" aria-label="Stats view"><button type="button" class="chip" data-act="stats-mode" data-v="workout" aria-pressed="${ui.statsMode!=='study' && ui.statsMode!=='sleep'}">Workout</button><button type="button" class="chip" data-act="stats-mode" data-v="study" aria-pressed="${ui.statsMode==='study'}">Study</button><button type="button" class="chip" data-act="stats-mode" data-v="sleep" aria-pressed="${ui.statsMode==='sleep'}">Sleep</button></div>`;
@@ -3156,7 +3271,7 @@ function itemAction(act, el){
     if(slot) prefs[slot]=it.id;
     save('settings', null, s); SFX.play('complete');
     if(slot) savePrefs();
-    toast(it.kind==='treat' ? 'Ichiraku Ramen: double Ryō for today' : it.kind==='scroll' ? 'Forbidden Scroll: Reanimation is yours' : `${it.name}: yours, and on`);
+    toast(it.kind==='treat' ? 'Ichiraku Ramen: double Ryō for today' : it.kind==='scroll' ? 'The Forbidden Scroll is yours' : `${it.name}: yours, and on`);
     setTimeout(()=>{ if(it.kind==='fx'){ tfPoof(); } FX.leafBurst(); }, 200);
   }
 }
@@ -4208,6 +4323,7 @@ function settingsView(C){
   ${OPEN?'':notifyCard()}
   ${examCountSettings(C)}
   ${examCard(C)}
+  ${restCard(C)}
   <section class="card">
     <div class="section-head"><h2>Background music</h2><span class="eyebrow">${Music.playing?'Playing':'Stopped'}</span></div>
     ${sw('pref-music-open',prefs.musicOnOpen,'Play when the app opens')}
@@ -4813,6 +4929,8 @@ document.addEventListener('click', e=>{
   const act=el.dataset.act;
   if(act==='plan-day'||act==='test-ex') return;
   if(DAY_BOUND.test(act) && dayRolled()) return;
+  if(act && act.startsWith('revive-')){ reviveAction(act); return; }
+  if(act && act.startsWith('rw-')){ restAction(act, el); return; }
   if(act && act.startsWith('late-')){ lateAction(act, el); return; }
   if(act==='kg'){ const C=lastC; if(!C) return; const ex=el.dataset.ex, k=C.today+'|'+ex, v=Math.max(0, Math.min(E.LOAD.cap, kgNow(C, ex)+Number(el.dataset.d)*E.LOAD.step)); ui.kg[k]=v;
     const t=C.todayRec; if(t && t.plan.type==='test'){ const p=t.info.per.find(x=>x.ex===ex); if(p && !p.sets.length){ const m=v>0?(C.wmax[ex]||{})[v]:C.maxes[ex]; ui.reps['test-'+ex]=m!=null?m:10; } }
@@ -5114,6 +5232,8 @@ document.addEventListener('change', e=>{
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && (ui.viewRank!=null || ui.report)){ ui.viewRank=null; ui.report=null; if(lastC) renderOverlay(lastC); } });
 document.addEventListener('input', e=>{
   const el=e.target; if(!el || !el.dataset) return;
+  if(el.id==='rw-start'){ ui.restStart=el.value; render(); return; }
+  if(el.id==='travel-start'){ ui.travelStart=el.value; render(); return; }
   if(el.id==='exam-start'){ ui.examStart=el.value||todayStr(); render(); return; }
   if(el.dataset.bind){ setPath(el.dataset.bind, el.value); return; }
   if(el.dataset.act==='vol'){ const v=clamp(Number(el.value)/100,0,1); if(el.dataset.k==='musicVol') Music.setVolume(v); else if(el.dataset.k==='bgStrength'){ prefs.bgStrength=v; applyBg(); } else { SFX.setVolume(v); } savePrefs(); }

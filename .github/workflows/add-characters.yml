@@ -66,12 +66,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: New version number, and the friends' copy
+      - name: New version number
         if: steps.check.outputs.none != '1'
         run: |
           V=$(cat index.html platform.js leaf-engine.js leaf-merge.js ranks/* guests/*.webp guests/*.jpg senseis/* | sha256sum | cut -c1-10)
           sed -i "s/const VERSION = '[^']*';/const VERSION = '$V';/" sw.js
-          python3 tools/build_open.py
 
       - name: Every test
         if: steps.check.outputs.none != '1'

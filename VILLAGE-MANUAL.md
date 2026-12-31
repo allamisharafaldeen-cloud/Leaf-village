@@ -8,6 +8,7 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
 - Everything (XP, ranks, streaks, maxes, Ryō, scrolls) is **calculated from your logs**. Nothing is stored as a score, so
   nothing can drift. Past days cannot be edited, with one exception: if you
   forgot to log **yesterday**, a "Yesterday" card appears on the Mission tab (today only, once in any 7 days).
+  You enter the sets and reps you really did; "No, I didn't train" hides it. A day logged late carries a small clock.
 - Data lives on each device (IndexedDB) and syncs through the Cloudflare Worker. Pictures, videos and sounds you add
   stay on the device you added them on.
 - Sync rules: logged sets and study minutes from two devices are always joined. Settings: the latest edit wins,
@@ -42,6 +43,11 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
 - **One-time swap**: trade today's mission with tomorrow's, this week only.
 - **On call** (Mission tab, 2 a week, today only): the day counts like an exam day: what you do still earns, nothing
   missed costs XP or breaks a streak, and no scroll is used.
+- **Rest Week** (Mission tab the day after an exam, and Settings): 3 to 7 days with the study streak frozen. Workouts and
+  sleep still count. Each exam (the countdown date, or the last day of an exam-week pass) unlocks one, to start within
+  7 days after it; exams less than 10 days apart share one. It never covers past days and can be ended early.
+  Travel option: up to 3 days in a row inside it with workouts frozen too, once per Rest Week. No shadow clone race
+  that week. Study reminders stay quiet, and workout reminders too on travel days.
 - **Weekly quests** (Ninja tab), one card with two parts:
   - *Sensei challenges*: Kakashi, Guy, Jiraiya, the Third Hokage (Village duty and Scholar's week). Bonus XP is added
     by itself the day you finish one. A lost one (a missed mission for Village duty) is greyed out.
@@ -124,6 +130,12 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
 - A missed day uses one automatically: area → Rare → Forbidden. The streak survives; the day gives no XP and no penalty;
   that area's count restarts. Counting started 24 Nov 2026. The sync server knows the same rules, so a reminder never
   calls a covered day missed, even before the app has been opened.
+
+## Reanimation Jutsu (a broken streak)
+- When a workout or study streak of 3+ days broke in the last 7 days, a "Streak broken" card on the Mission tab shows
+  what broke it. The jutsu turns the missed days into frozen days: the streak joins up, the XP they cost comes back,
+  they earn nothing. One use covers both streaks, up to 3 missed days each, once in 90 days, for 3,000 Ryō.
+  The first use ever is free and covers up to 7 days each. Kept in settings.revives; never lost in a sync.
 
 ## Settings worth knowing
 - Rank wallpapers and scenes: up to 5 pictures + 1 video per rank (and a scene per bought form). On this device only.

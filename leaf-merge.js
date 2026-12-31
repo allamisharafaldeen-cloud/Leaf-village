@@ -7,7 +7,7 @@
    - Everything else (settings, prefs, media, timer, weigh-ins, sleep nights): the latest edit wins.
      A sleep night can only be entered or changed on the morning it belongs to, so there is nothing to join.
    - Except inside the settings: purchases (shop.owned, shop.buys) and used protection scrolls (scrolls.used) are
-     only ever added, never taken back (so are claimed side-quest rewards, quests.claimed), so whichever copy wins keeps
+     only ever added, never taken back (so are revives and claimed side-quest rewards, quests.claimed), so whichever copy wins keeps
      every one either copy holds. A device that was
      away for a day can then never wipe out what the other device bought or used meanwhile. */
 (function(root, factory){
@@ -123,7 +123,10 @@ function keepAppendOnly(path, win, lose){
   /* a deload week can't be taken back in the app, so a device that hadn't seen it must not drop it */
   const wDl = Array.isArray(win.deloads) ? win.deloads : [], lDl = Array.isArray(lose.deloads) ? lose.deloads : [];
   const dlHave = new Set(wDl.map(x => isObj(x) ? x.start : x)), addDl = lDl.filter(x => isObj(x) && typeof x.start === 'string' && !dlHave.has(x.start));
-  if(!addBuys.length && !addOwned.length && !addUsed.length && !addCl.length && !addDl.length) return win;
+  /* a revive is spent for good: a device that hadn't seen it must not lose it */
+  const wRv = Array.isArray(win.revives) ? win.revives : [], lRv = Array.isArray(lose.revives) ? lose.revives : [];
+  const rKey = r => JSON.stringify(isObj(r) ? [r.date, r.days] : r), rvHave = new Set(wRv.map(rKey)), addRv = lRv.filter(r => isObj(r) && !rvHave.has(rKey(r)));
+  if(!addBuys.length && !addOwned.length && !addUsed.length && !addCl.length && !addDl.length && !addRv.length) return win;
   const out = Object.assign({}, win);
   if(addBuys.length || addOwned.length){
     out.shop = Object.assign({}, ws);
@@ -133,6 +136,7 @@ function keepAppendOnly(path, win, lose){
   if(addUsed.length) out.scrolls = Object.assign({}, isObj(win.scrolls) ? win.scrolls : {}, {used:Object.assign({}, lUsed, wUsed)});
   if(addCl.length) out.quests = Object.assign({}, isObj(win.quests) ? win.quests : {}, {claimed:Object.assign({}, lCl, wCl)});
   if(addDl.length) out.deloads = wDl.concat(addDl).sort((a, b) => (isObj(a) && isObj(b) && a.start !== b.start) ? (a.start < b.start ? -1 : 1) : 0);
+  if(addRv.length) out.revives = wRv.concat(addRv).sort((a, b) => (isObj(a) && isObj(b) && a.date !== b.date) ? (a.date < b.date ? -1 : 1) : 0);
   return out;
 }
 

@@ -983,9 +983,64 @@ test('a forgotten yesterday: one card, two taps, the set is saved on yesterday a
   await card.locator('[data-act="late-min"]').click();
   const read = async () => ((await d.docs())['leaf/main/days/2026-11-16'] || {sets:[]}).sets.filter(x => x.late).length;
   await until(async () => await read() > 0);
-  assert.match(await card.textContent(), /streak counts yesterday/);
+  assert.match(await card.textContent(), /yesterday counts/);
   await card.locator('[data-act="late-undo"]').click();
   await card.locator('[data-act="late-undo"]').click();
   await until(async () => await read() === 0);
   noErrors();
+});
+
+/* scenes and reveals open one after another on a new day: answer them all before touching the page */
+async function calm(d){ for(let i = 0; i < 6; i++){ await closeScenes(d); await d.laterReveals(); await sleep(250); } }
+/* a village like Sharaf's on 31 Dec: an exam just over, one workout and some study days missed after it */
+test('streak broken after an exam: the Reanimation Jutsu brings both streaks back, a Rest Week keeps the next days safe', async () => {
+  const f = clone(fixture), D = d => `2026-11-${d}`;
+  f.settings.exam = {name:'Medicine', date:D('13'), since:D('01')};
+  delete f.days[D('15')]; delete f.study[D('15')]; delete f.study[D('14')];
+  const B = await fresh('revive', {file:tmpFile('revive.json', f), now:at('2026-11-16', 9)});
+  await B.tab('mission'); await calm(B);
+  const card = B.page.locator('#revive-card');
+  assert.match(await card.textContent(), /Streak broken/); assert.match(await card.textContent(), /Workout/); assert.match(await card.textContent(), /free, the first time/);
+  mkdirSync(TMP + 'shots', {recursive:true});
+  await B.page.setViewportSize({width:402, height:874}); await calm(B);
+  await card.screenshot({path:TMP + 'shots/revive.png'});
+  await B.page.locator('#late-card').screenshot({path:TMP + 'shots/late.png'});
+  await B.page.locator('#rest-card').screenshot({path:TMP + 'shots/rest-offer.png'});
+  const go = B.page.locator('[data-act="revive-go"]'); await go.click(); await go.click();
+  const s = await until(async () => { const x = (await B.docs())['leaf/main']; return x.revives ? x : null; }, 'the revive to be saved');
+  assert.equal(s.revives[0].price, 0); assert.ok(s.revives[0].days.includes('workout|' + D('15'))); assert.ok(s.revives[0].days.some(k => k.startsWith('study|')));
+  assert.match(await toastText(B), /Reanimation Jutsu!.*Workout streak: \d+ days/);
+  assert.equal(await card.count(), 0);
+  /* Rest Week from today, with a one-day trip */
+  await B.page.locator('#rest-card [data-act="rw-len"][data-v="4"]').click();
+  const st = B.page.locator('[data-act="rw-start"]'); await st.click(); await st.click();
+  await until(async () => ((await B.docs())['leaf/main'].restWeeks || []).length, 'the rest week');
+  await B.page.locator('#rest-card [data-act="rw-tlen"][data-v="1"]').click();
+  await B.page.locator('#rest-card').screenshot({path:TMP + 'shots/rest-on.png'});
+  const tr = B.page.locator('[data-act="rw-travel"]'); await tr.click(); await tr.click();
+  const s2 = await until(async () => { const x = (await B.docs())['leaf/main']; return x.restWeeks[0].travel ? x : null; }, 'the trip');
+  assert.deepEqual(s2.restWeeks, [{start:D('16'), end:D('19'), exam:D('13'), travel:{start:D('16'), end:D('16')}}]);
+  await B.page.screenshot({path:TMP + 'shots/mission.png', fullPage:true});
+  await B.tab('settings'); assert.equal(await B.page.locator('#rest-card').count(), 1);
+  /* the Yesterday card, for someone who really trained */
+  await B.close(); noErrors();
+});
+
+test('the Yesterday card takes the sets really done, says what it saved, and "No" hides it', async () => {
+  const f = clone(fixture), y = '2026-11-15'; delete f.days[y];
+  const B = await fresh('late', {file:tmpFile('late.json', f), now:at('2026-11-16', 9)});
+  await B.tab('mission'); await calm(B);
+  const plus = B.page.locator('#late-card [data-act="step"][data-key^="late-n-"][data-d="1"]').first(); await plus.click();
+  const add = B.page.locator('[data-act="late-min"]'); await add.click(); await add.click();
+  const day = await until(async () => (await B.docs())['leaf/main/days/' + y], 'yesterday');
+  assert.equal(day.sets.length, fixture.settings.scheduleHistory[0].gtg.minSets + 1); assert.ok(day.sets.every(x => x.late));
+  assert.match(await B.page.locator('#late-card').textContent(), /Your streak is \d+ days and yesterday counts/);
+  await B.tab('stats'); mkdirSync(TMP + 'shots', {recursive:true});
+  assert.ok(await B.page.locator('.late-tag').count() >= 1);
+  await B.close();
+  const N = await fresh('late-no', {file:tmpFile('late.json', f), now:at('2026-11-16', 9)});
+  await N.tab('mission'); await calm(N);
+  await N.page.locator('[data-act="late-no"]').click();
+  await until(async () => !(await N.page.locator('#late-card').count()), 'the card to go');
+  await N.close(); noErrors();
 });

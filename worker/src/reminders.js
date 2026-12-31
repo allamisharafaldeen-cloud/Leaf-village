@@ -1,7 +1,7 @@
 /* The Leaf Village · what the senseis say, and when.
    decide() is a pure function: give it the synced documents, the time and the slot, and it returns
    the one notification to send (or nothing). The rules are the ones from docs/fable-session-1.md. */
-import { computeWithScrolls, planFor, examFor, onCallDay, dow, addDays, weekStart, dayMs, exName, XP, CHALLENGES, hourAt, dateAt, sleepGoal, sleepRestNight } from './engine.js';
+import { computeWithScrolls, planFor, examFor, onCallDay, restFor, dow, addDays, weekStart, dayMs, exName, XP, CHALLENGES, hourAt, dateAt, sleepGoal, sleepRestNight } from './engine.js';
 import { LINES, SENSEI_NAMES, fill } from './lines.js';
 
 /* 5:40, 11:40 and 14:40 on the clock; the evening two follow tonight's sleep goal (see eveningSlotAt) */
@@ -81,10 +81,11 @@ export function decide({data, nowMs, slot, picks, resume}){
   if(onCallDay(s, today)) return finish(out);
 
   const t = C.todayRec, plan = t ? t.plan : planFor(s, today), sensei = senseiFor(s, today);
-  const testOk = plan.type !== 'test' || n.test;
+  /* a travel day of a Rest Week freezes the workout, so nobody asks for it */
+  const testOk = !(t && t.travel) && (plan.type !== 'test' || n.test);
   const rec = C.study.start ? C.study.days[today] : null;
   /* a study target exists (not Thursday), no shield is covering today, and the minimum isn't reached yet */
-  const studyOpen = !!(n.study && rec && rec.tgt && !rec.tgt.off && rec.status !== 'shield' && rec.mins < rec.tgt.min);
+  const studyOpen = !!(n.study && rec && rec.tgt && !rec.tgt.off && !restFor(s, today) && rec.status !== 'shield' && rec.mins < rec.tgt.min);
 
   if(slot === 'MORNING'){
     if(n.weekly && dow(today) === 0){

@@ -127,6 +127,14 @@ const examFor = (s, d) => examList(s).find(e => e && e.start <= d && d <= e.end)
    nothing missed costs XP or breaks a streak */
 const onCallDay = (s, d) => !!(s && Array.isArray(s.oncall) && s.oncall.includes(d));
 const isExam = (s, d) => !!examFor(s, d) || onCallDay(s, d);
+/* ---------- Rest Week and revived days ----------
+   A Rest Week (settings.restWeeks: {start, end, exam, travel:{start, end} or nothing}) freezes the study streak on days
+   off after an exam. Workouts and sleep go on as usual, except on its travel days, which freeze workouts too.
+   A revive (settings.revives: {date, price, days:['workout|2026-12-30', ...]}) turns missed days into frozen ones:
+   the streak joins up, the day costs no XP and earns no bonus, and no scroll is used. */
+const restFor = (s, d) => ((s && Array.isArray(s.restWeeks)) ? s.restWeeks : []).find(r => r && typeof r === 'object' && r.start <= d && d <= r.end) || null;
+const travelDay = (s, d) => { const r = restFor(s, d), t = r && r.travel; return !!(t && typeof t === 'object' && t.start <= d && d <= t.end); };
+const revivedDay = (s, area, d) => ((s && Array.isArray(s.revives)) ? s.revives : []).some(r => r && Array.isArray(r.days) && r.days.includes(area + '|' + d));
 
 /* split a time span into per-day pieces (local midnight boundaries) */
 function splitByDay(a, b){
@@ -173,16 +181,17 @@ function computeStudy(data, today, now){
     const segs = entries.concat(live[d] || []);
     const mins = segs.reduce((m, x) => m + x.min, 0), committed = entries.reduce((m, x) => m + x.min, 0);
     const base = studyTarget(s, d), off = !base && dowOf(d) === 4 && (doc.offday || mins > 0);
-    const tgt = off ? {min:0, full:STUDY.offFull, off:true} : base, exam = isExam(s, d), wk = weekStart(d);
+    const tgt = off ? {min:0, full:STUDY.offFull, off:true} : base, exam = isExam(s, d), resting = !exam && !!restFor(s, d), wk = weekStart(d);
     const W = res.weeks[wk] || (res.weeks[wk] = {start:wk, mins:0, shields:0, won:false});
-    let xp = Math.floor(mins/30)*STUDY.halfXp, status;
+    let revived = false, xp = Math.floor(mins/30)*STUDY.halfXp, status;
     if(tgt){ if(mins >= tgt.min && !tgt.off) xp += STUDY.minBonus; if(mins >= tgt.full) xp += STUDY.fullBonus; }
     if(!tgt) status = 'rest';
     else if(tgt.off) status = mins > 0 ? 'done' : 'rest';
     else if(mins >= tgt.min) status = 'done';
-    else if(exam) status = 'exam';
+    else if(exam || resting) status = 'exam';
     else if(d < SCROLL_FROM && doc.shield && W.shields < 1){ status = 'shield'; W.shields++; }
     else if(d < today && scrollUsed(s, 'study', d)) status = 'scroll';
+    else if(d < today && revivedDay(s, 'study', d)){ status = 'scroll'; revived = true; }
     else status = d < today ? 'missed' : 'open';
     const before = res.streak;
     if(status === 'done'){ res.streak++; res.best = Math.max(res.best, res.streak); }
@@ -190,7 +199,7 @@ function computeStudy(data, today, now){
     const prevWk = W.mins; W.mins += mins;
     let award = 0;
     if(!W.won && prevWk < STUDY.weekGoal && W.mins >= STUDY.weekGoal){ W.won = true; award = STUDY.weekXp; res.awards.push({key:'study', sensei:'hiruzen', date:d, week:wk, xp:STUDY.weekXp, title:'Scholar\'s week'}); }
-    const rec = {date:d, mins, committed, tgt, exam, status, xp:xp + award, award, hours:hourTimes(segs), shield:!!doc.shield, broke:status === 'missed' && before > 0, streak:res.streak, entries:raw};
+    const rec = {date:d, mins, committed, tgt, exam, resting, revived, status, xp:xp + award, award, hours:hourTimes(segs), shield:!!doc.shield, broke:status === 'missed' && before > 0, streak:res.streak, entries:raw};
     res.days[d] = rec; res.list.push(rec);
   }
   return res;
@@ -387,7 +396,9 @@ function compute(data, nowMs){
       else if(complete) status = 'done';
       else status = d < today ? 'missed' : 'open';
       if(isExam(s, d) && status !== 'done'){ status = 'exam'; if(plan.type === 'rest') base = 0; }
-      if(status === 'missed' && scrollUsed(s, 'workout', d)) status = 'scroll';
+      const travel = (status === 'missed' || status === 'open') && travelDay(s, d); if(travel) status = 'exam';
+      let revived = false;
+      if(status === 'missed'){ if(scrollUsed(s, 'workout', d)) status = 'scroll'; else if(revivedDay(s, 'workout', d)){ status = 'scroll'; revived = true; } }
       let xp;
       if(status === 'done' || status === 'rest'){ streak++; bestStreak = Math.max(bestStreak, streak); xp = Math.round(base*mult(streak)); if(status === 'done'){ doneCount++; W.done++; } }
       else if(status === 'scroll') xp = 0;
@@ -409,7 +420,7 @@ function compute(data, nowMs){
       if(bodyDates.has(d)){ W.weigh++; if(W.weigh === CHALLENGES.jiraiya.goal) bonus.push('jiraiya'); }
       W.open = status === 'open';
       if(status === 'exam') W.exam = (W.exam || 0) + 1;
-      if(isExam(s, d)) W.ex = (W.ex || 0) + 1;                     // any day of an exam-week pass: that week does not race
+      if(isExam(s, d) || restFor(s, d)) W.ex = (W.ex || 0) + 1;                     // any day of an exam-week pass: that week does not race
       if(dowOf(d) === 6 && W.days === 7 && W.missed === 0 && status !== 'open') bonus.push('hiruzen');
       bonus.forEach(id => { xp += CHALLENGES[id].xp; awards.push({key:id, sensei:id, date:d, week:wk, xp:CHALLENGES[id].xp, title:CHALLENGES[id].title}); });
       const srec = study.days[d];
@@ -427,7 +438,7 @@ function compute(data, nowMs){
       peak = Math.max(peak, rankFor(total)); if(d < LADDER_FROM) peak = Math.max(peak, rankForOld(total));
       /* the XP gained this day, before any missed-workout penalty: what Ryō are paid on */
       const earn = Math.max(0, xp + (status === 'missed' ? (plan.type === 'test' ? XP.missTest : XP.missGtg) : 0)) + (srec ? Math.max(0, srec.xp) : 0) + Math.max(0, slxp);
-      days.push({date:d, plan, sets, status, xp, base, info, streak, bonus, rival, sxp:srec ? srec.xp : 0, slxp, gain:total - beforeTotal, earn, total, peak, maxes:plan.type === 'test' ? Object.assign({}, maxes) : null});
+      days.push({travel, revived, date:d, plan, sets, status, xp, base, info, streak, bonus, rival, sxp:srec ? srec.xp : 0, slxp, gain:total - beforeTotal, earn, total, peak, maxes:plan.type === 'test' ? Object.assign({}, maxes) : null});
     }
   }
   const todayRec = days.length && days[days.length-1].date === today ? days[days.length-1] : null;
@@ -662,6 +673,15 @@ function cleanBackup(d, nowMs){
     const c = (isObj(s.quests) && isObj(s.quests.claimed)) ? s.quests.claimed : null, keep = {};
     if(c) Object.keys(c).forEach(k => { if(/^\d{4}-\d{2}-\d{2}\|[a-z]+$/.test(k) && isDate(c[k])) keep[k] = c[k]; });
     if(!c || Object.keys(keep).length !== Object.keys(c).length){ s.quests = {claimed:keep}; fixed++; }
+  }
+  if(s.restWeeks !== undefined){
+    const okT = r => r.travel == null || (isObj(r.travel) && isDate(r.travel.start) && isDate(r.travel.end) && r.travel.start <= r.travel.end);
+    const rw = (Array.isArray(s.restWeeks) ? s.restWeeks : []).filter(r => isObj(r) && isDate(r.start) && isDate(r.end) && r.start <= r.end), bad = rw.filter(r => !okT(r)).length;
+    if(!Array.isArray(s.restWeeks) || rw.length !== s.restWeeks.length || bad){ s.restWeeks = rw.map(r => okT(r) ? r : {start:r.start, end:r.end, exam:r.exam}); fixed++; }
+  }
+  if(s.revives !== undefined){
+    const rv = revivesOf(s);
+    if(!Array.isArray(s.revives) || rv.length !== s.revives.length){ s.revives = rv; fixed++; }
   }
   if(s.oncall !== undefined){
     const oc = Array.isArray(s.oncall) ? [...new Set(s.oncall.filter(isDate))].sort() : [];
@@ -960,12 +980,47 @@ function examCountdown(C){
     banked, daysCounted:n, suggestPass:days >= 0 && days <= 7 && !covered && !passUsed};
 }
 
+/* ---------- the Reanimation Jutsu: bring a broken streak back ----------
+   Workout and study streaks of 3 days or more that broke in the last 7 days. One use covers both. At most 3 missed days
+   per streak, once in 90 days, for Ryō. The very first use is free and covers up to 7 days per streak. */
+const REVIVE = {price:3000, max:3, firstMax:7, window:7, cooldown:90, worth:3};
+const revivesOf = s => (s && Array.isArray(s.revives) ? s.revives : []).filter(r => isObj(r) && isDate(r.date) && Number.isFinite(r.price) && r.price >= 0 && Array.isArray(r.days) && r.days.length && r.days.every(k => { const m = /^(workout|study)\|(\d{4}-\d{2}-\d{2})$/.exec(k); return !!m && isDate(m[2]); }));
+function reviveInfo(C){
+  const list = revivesOf(C.settings), free = !list.length, last = list.map(r => r.date).sort().pop() || null, max = free ? REVIVE.firstMax : REVIVE.max;
+  const next = last ? addDays(last, REVIVE.cooldown) : null, from = addDays(C.today, -REVIVE.window), due = new Set(scrollBook(C).pending.map(p => p.key));
+  const areas = [];
+  [['workout', C.days], ['study', C.study.list]].forEach(([area, recs]) => {
+    let lost = 0; const days = [];
+    recs.forEach((r, i) => { if(r.date < from || r.date >= C.today || r.status !== 'missed' || due.has(area + '|' + r.date)) return;
+      const before = i ? recs[i - 1].streak : 0;
+      if(!days.length){ if(before < REVIVE.worth) return; lost = before; }
+      days.push(r.date); });
+    if(days.length) areas.push({area, days, lost, ok:days.length <= max});
+  });
+  if(!areas.length) return null;
+  return {areas, free, price:free ? 0 : REVIVE.price, max, ready:!next || C.today >= next, next, lastMissed:areas.map(a => a.days[a.days.length - 1]).sort().pop()};
+}
+
+/* ---------- Rest Week: unlocked by an exam that is over ----------
+   An exam is the date in the exam countdown or the last day of an exam-week pass. It unlocks one Rest Week of 3 to 7
+   days that has to start within 7 days of it. null = nothing to start now. */
+const REST = {min:3, max:7, within:7, travel:3, gap:10};
+function restOffer(C){
+  const s = C.settings || {}, x = isObj(s.exam) && isDate(s.exam.date) ? s.exam : null;
+  const dates = examList(s).filter(e => e && isDate(e.start) && isDate(e.end)).map(e => e.end).concat(x ? [x.date] : []);
+  const exam = dates.filter(d => d < C.today).sort().pop();
+  if(!exam || daysBetween(exam, C.today) > REST.within) return null;
+  if(dates.some(d => d >= C.today && d <= addDays(exam, REST.within))) return null;                              // another one is right ahead
+  if((Array.isArray(s.restWeeks) ? s.restWeeks : []).some(r => r && r.start > addDays(exam, -REST.gap))) return null;   // already used
+  return {exam, name:x && x.date === exam && typeof x.name === 'string' && x.name.trim() ? x.name.trim() : 'Exam', from:C.today, last:addDays(exam, REST.within)};
+}
+
 /* ---------- shadow clone rival: this week so far against the same weekdays four weeks ago ---------- */
 function rival(C){
   const ws = weekStart(C.today), cs = addDays(ws, -RIVAL.back), k = dowOf(C.today);
   const byDate = {}; C.days.forEach(d => { byDate[d.date] = d; });
   const sum = (start, n) => { const t = {xp:0, repsAll:0, mins:0, days:0, exam:0};
-    for(let i = 0; i < n; i++){ const d = addDays(start, i), r = byDate[d]; if(!r) continue; t.days++; t.xp += r.gain - (r.rival || 0) - (r.slxp || 0); r.sets.forEach(x => { t.repsAll += x.reps; }); if(isExam(C.settings, d)) t.exam++; const sr = C.study.days[d]; if(sr) t.mins += sr.mins; }
+    for(let i = 0; i < n; i++){ const d = addDays(start, i), r = byDate[d]; if(!r) continue; t.days++; t.xp += r.gain - (r.rival || 0) - (r.slxp || 0); r.sets.forEach(x => { t.repsAll += x.reps; }); if(isExam(C.settings, d) || restFor(C.settings, d)) t.exam++; const sr = C.study.days[d]; if(sr) t.mins += sr.mins; }
     return t; };
   const lastWk = addDays(ws, -7), L = C.weeks[lastWk], last = (L && L.rival) ? Object.assign({week:lastWk, xp:L.rival.win ? RIVAL.xp : 0}, L.rival) : null;
   const themWeek = sum(cs, 7), me = sum(ws, k + 1), them = sum(cs, k + 1), meWeek = sum(ws, 7);
@@ -1323,7 +1378,7 @@ function shopPicks(C, owned){
 /* everything else on Tsunade's shelves; cosmetics are bought once and worn from prefs, the ramen and the
    Forbidden Scroll are used up */
 const SHOP_ITEMS = [
-  {id:'forbidden', kind:'scroll', name:'Forbidden Scroll: Reanimation', price:3000, rarity:'legendary', note:'Covers one missed day in any area. One a month.'},
+  {id:'forbidden', kind:'scroll', name:'Forbidden Scroll', price:3000, rarity:'legendary', note:'Covers one missed day in any area. One a month.'},
   {id:'ramen', kind:'treat', name:'Ichiraku Ramen', price:100, rarity:'common', note:'Double Ryō for everything you earn today. One bowl a week.'},
   {id:'card-akatsuki', kind:'card', name:'Akatsuki clouds', price:300, rarity:'epic'},
   {id:'card-anbu', kind:'card', name:'ANBU', price:300, rarity:'rare'},
@@ -1351,7 +1406,7 @@ function shop(C){
      sleep. A bowl of ramen doubles a day. */
   const ramen = new Set(buys.filter(b => b.id === 'ramen').map(b => b.date));
   const earned = Math.floor(C.days.reduce((m, d) => m + (d.earn != null ? d.earn : Math.max(0, d.gain || 0)) * (ramen.has(d.date) ? 2 : 1), 0) / RYO_PER_XP);
-  let bounty = 0, spent = buys.reduce((m, b) => m + Math.round(b.price), 0);
+  let bounty = 0, spent = buys.reduce((m, b) => m + Math.round(b.price), 0) + revivesOf(s).reduce((m, r) => m + Math.round(r.price), 0);
   const owned = {};
   const forms = (C.noForms ? [] : transforms(C)).map(t => {   // noForms: the friends' copy has no forms (they are drawn as Sharaf)
     const r = RARITY[RARITY_OF[t.id] || t.rarity || 'common'] || RARITY.common, o = bought[t.id];
@@ -1389,7 +1444,7 @@ function scrollBook(C){
     const r = area === 'workout' ? wd[d] : area === 'study' ? C.study.days[d] : (C.sleep && C.sleep.days[d]);
     if(!r) return 'skip';
     const st = r.status;
-    if(st === 'scroll') return 'used';
+    if(st === 'scroll') return r.revived ? 'neutral' : 'used';
     if(st === 'open') return 'skip';
     if(area === 'sleep') return st === 'good' ? 'good' : (st === 'short' || st === 'missed') ? 'bad' : 'neutral';
     return (st === 'done' || st === 'rest') ? 'good' : st === 'missed' ? 'bad' : 'neutral';
@@ -1467,6 +1522,7 @@ function hokageBook(C){
 }
 
 return {
+  REVIVE, revivesOf, reviveInfo, revivedDay, REST, restOffer, restFor, travelDay,
   QUESTS, sideQuests, onCallDay, LOAD, kgOf, meets, deloadOf, plateau, DELOAD, goalForecast, e1rm, bwAt, suggestKg, strengthNow, monthBwTest,
   hokageBook, SCROLL_FROM, scrollUsed, SCROLL, scrollBook, SHOP_ITEMS,
   TRANSFORMS, CUSTOM_FORMS, CUSTOM_KINDS, SHOP_ORIGINALS, isOriginal, PICK_OFF, transforms, swapOf, RARITY, SHOP_FROM, RYO_PER_XP, shop,

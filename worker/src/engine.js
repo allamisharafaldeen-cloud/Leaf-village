@@ -98,6 +98,14 @@ export const examFor = (s, d) => ((s || {}).examWeeks || []).find(e => e && e.st
    nothing missed costs XP or breaks a streak */
 export const onCallDay = (s, d) => !!(s && Array.isArray(s.oncall) && s.oncall.includes(d));
 export const isExam = (s, d) => !!examFor(s, d) || onCallDay(s, d);
+/* ---------- Rest Week and revived days ----------
+   A Rest Week (settings.restWeeks: {start, end, exam, travel:{start, end} or nothing}) freezes the study streak on days
+   off after an exam. Workouts and sleep go on as usual, except on its travel days, which freeze workouts too.
+   A revive (settings.revives: {date, price, days:['workout|2026-12-30', ...]}) turns missed days into frozen ones:
+   the streak joins up, the day costs no XP and earns no bonus, and no scroll is used. */
+export const restFor = (s, d) => ((s && Array.isArray(s.restWeeks)) ? s.restWeeks : []).find(r => r && typeof r === 'object' && r.start <= d && d <= r.end) || null;
+export const travelDay = (s, d) => { const r = restFor(s, d), t = r && r.travel; return !!(t && typeof t === 'object' && t.start <= d && d <= t.end); };
+export const revivedDay = (s, area, d) => ((s && Array.isArray(s.revives)) ? s.revives : []).some(r => r && Array.isArray(r.days) && r.days.includes(area + '|' + d));
 
 function splitByDay(a, b){
   const out = []; let st = a;
@@ -143,16 +151,17 @@ export function computeStudy(data, today, nowMs, opts){
     const segs = entries.concat(live[d] || []);
     const mins = segs.reduce((m, x) => m + x.min, 0), committed = entries.reduce((m, x) => m + x.min, 0);
     const base = studyTarget(s, d), off = !base && dow(d) === 4 && (doc.offday || mins > 0);
-    const tgt = off ? {min:0, full:STUDY.offFull, off:true} : base, exam = isExam(s, d), wk = weekStart(d);
+    const tgt = off ? {min:0, full:STUDY.offFull, off:true} : base, exam = isExam(s, d), resting = !exam && !!restFor(s, d), wk = weekStart(d);
     const W = res.weeks[wk] || (res.weeks[wk] = {start:wk, mins:0, shields:0, won:false});
-    let xp = Math.floor(mins / 30) * STUDY.halfXp, status;
+    let revived = false, xp = Math.floor(mins / 30) * STUDY.halfXp, status;
     if(tgt){ if(mins >= tgt.min && !tgt.off) xp += STUDY.minBonus; if(mins >= tgt.full) xp += STUDY.fullBonus; }
     if(!tgt) status = 'rest';
     else if(tgt.off) status = mins > 0 ? 'done' : 'rest';
     else if(mins >= tgt.min) status = 'done';
-    else if(exam) status = 'exam';
+    else if(exam || resting) status = 'exam';
     else if(d < SCROLL_FROM && doc.shield && W.shields < 1){ status = 'shield'; W.shields++; }
     else if(d < today && scrollUsed(s, 'study', d)) status = 'scroll';
+    else if(d < today && revivedDay(s, 'study', d)){ status = 'scroll'; revived = true; }
     else status = d < today ? 'missed' : 'open';
     const before = res.streak;
     if(status === 'done'){ res.streak++; res.best = Math.max(res.best, res.streak); }
@@ -160,7 +169,7 @@ export function computeStudy(data, today, nowMs, opts){
     const prevWk = W.mins; W.mins += mins;
     let award = 0;
     if(!W.won && prevWk < STUDY.weekGoal && W.mins >= STUDY.weekGoal){ W.won = true; award = STUDY.weekXp; res.awards.push({key:'study', sensei:'hiruzen', date:d, week:wk, xp:STUDY.weekXp, title:'Scholar\'s week'}); }
-    const rec = {date:d, mins, committed, tgt, exam, status, xp:xp + award, award, hours:hourTimes(segs), shield:!!doc.shield, broke:status === 'missed' && before > 0};
+    const rec = {date:d, mins, committed, tgt, exam, resting, revived, status, xp:xp + award, award, hours:hourTimes(segs), shield:!!doc.shield, broke:status === 'missed' && before > 0};
     res.days[d] = rec; res.list.push(rec);
   }
   return res;
@@ -308,7 +317,9 @@ export function computeAll(data, nowMs, opts){
       else if(complete) status = 'done';
       else status = d < today ? 'missed' : 'open';
       if(isExam(s, d) && status !== 'done'){ status = 'exam'; if(plan.type === 'rest') base = 0; }
-      if(status === 'missed' && scrollUsed(s, 'workout', d)) status = 'scroll';
+      const travel = (status === 'missed' || status === 'open') && travelDay(s, d); if(travel) status = 'exam';
+      let revived = false;
+      if(status === 'missed'){ if(scrollUsed(s, 'workout', d)) status = 'scroll'; else if(revivedDay(s, 'workout', d)){ status = 'scroll'; revived = true; } }
       let xp;
       if(status === 'done' || status === 'rest'){ streak++; bestStreak = Math.max(bestStreak, streak); xp = Math.round(base * mult(streak)); if(status === 'done'){ doneCount++; W.done++; } }
       else if(status === 'scroll') xp = 0;
@@ -327,7 +338,7 @@ export function computeAll(data, nowMs, opts){
       if(bodyDates.has(d)){ W.weigh++; if(W.weigh === CHALLENGES.jiraiya.goal) bonus.push('jiraiya'); }
       W.open = status === 'open';
       if(status === 'exam') W.exam = (W.exam || 0) + 1;
-      if(isExam(s, d)) W.ex = (W.ex || 0) + 1;
+      if(isExam(s, d) || restFor(s, d)) W.ex = (W.ex || 0) + 1;
       if(dow(d) === 6 && W.days === 7 && W.missed === 0 && status !== 'open') bonus.push('hiruzen');
       bonus.forEach(id => { xp += CHALLENGES[id].xp; awards.push({key:id, sensei:id, date:d, week:wk, xp:CHALLENGES[id].xp, title:CHALLENGES[id].title}); });
       const srec = study.days[d];
@@ -340,7 +351,7 @@ export function computeAll(data, nowMs, opts){
       if(slr) total += slr.xp;
       if(dow(d) === 6 && d < today){ W.rival = raceResult(W, weeks[addDays(wk, -RIVAL.back)]); if(W.rival && W.rival.win){ xp += RIVAL.xp; total += RIVAL.xp; } }
       peak = Math.max(peak, rankFor(total)); if(d < LADDER_FROM) peak = Math.max(peak, rankForOld(total));
-      days.push({date:d, plan, sets, status, xp, base, info, streak, bonus});
+      days.push({date:d, plan, sets, status, travel, revived, xp, base, info, streak, bonus});
     }
   }
   const todayRec = days.length && days[days.length - 1].date === today ? days[days.length - 1] : null;
@@ -386,7 +397,7 @@ export function scrollLedger(C, s, from, until){
     const r = area === 'workout' ? wd[d] : area === 'study' ? C.study.days[d] : (C.sleep && C.sleep.days[d]);
     if(!r) return 'skip';
     const st = r.status;
-    if(st === 'scroll') return 'used';
+    if(st === 'scroll') return r.revived ? 'neutral' : 'used';
     if(st === 'open') return 'skip';
     if(area === 'sleep') return st === 'good' ? 'good' : (st === 'short' || st === 'missed') ? 'bad' : 'neutral';
     return (st === 'done' || st === 'rest') ? 'good' : st === 'missed' ? 'bad' : 'neutral';
@@ -439,7 +450,7 @@ export function computeWithScrolls(data, nowMs, opts){
 export function checkpointTarget(today, back){ const d = addDays(today, -(back || 15)); return addDays(d, -((dow(d) + 1) % 7)); }
 /* a fingerprint of the settings that shape history; if it changes, old checkpoints no longer apply */
 export function historyKey(s){
-  const t = JSON.stringify([s.startDate || null, s.studyStart || null, s.exercises || null, s.baseline || null, s.scheduleHistory || null, s.examWeeks || null, s.swaps || null, s.scrolls || null, s.oncall || null, s.deloads || null]);
+  const t = JSON.stringify([s.startDate || null, s.studyStart || null, s.exercises || null, s.baseline || null, s.scheduleHistory || null, s.examWeeks || null, s.swaps || null, s.scrolls || null, s.oncall || null, s.deloads || null, s.restWeeks || null, s.revives || null]);
   let h = 2166136261; for(let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
   return `${t.length}.${h >>> 0}`;
 }

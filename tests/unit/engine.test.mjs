@@ -1233,3 +1233,56 @@ test('a forgotten yesterday can be added: the streak comes back, late sets earn 
   L = E.lateLog(E.compute(data, at('2026-11-19', 11)));
   assert.equal(L.blocked, true);
 });
+
+/* ---------- the Reanimation Jutsu and Rest Week ---------- */
+test('revive: a missed day becomes a frozen one, the streak joins up, the XP comes back; the first use is free, then 90 days', () => {
+  const data = dataOf(backup()), now = at('2026-11-17', 11), y = '2026-11-16';
+  delete data.days[y];
+  let C = E.compute(data, now), R = E.reviveInfo(C);
+  const before = C.days.find(d => d.date === '2026-11-15').streak, total = C.total, bal = E.shop(C).balance;
+  assert.equal(R.free, true); assert.equal(R.price, 0); assert.equal(R.ready, true);
+  const w = R.areas.find(a => a.area === 'workout');
+  assert.equal(w.days[w.days.length - 1], y); assert.ok(w.ok);
+  const first = C.days.findIndex(d => d.date === w.days[0]);
+  assert.equal(w.lost, C.days[first - 1].streak);
+  data.settings.revives = [{date:'2026-11-17', price:0, days:w.days.map(d => 'workout|' + d)}];
+  C = E.compute(data, now);
+  const d = C.days.find(x => x.date === y);
+  assert.equal(d.status, 'scroll'); assert.equal(d.revived, true); assert.equal(d.streak, C.days.find(x => x.date === '2026-11-15').streak, 'frozen: adds nothing'); assert.ok(d.streak > before || w.days.length === 1); assert.ok(C.streak >= w.lost);
+  assert.ok(C.total > total); assert.ok(E.shop(C).balance >= bal);
+  assert.ok(!(E.reviveInfo(C) || {areas:[]}).areas.some(a => a.area === 'workout'), 'nothing left to revive');
+  assert.equal(E.scrollBook(C).pending.filter(p => p.date === y && p.area === 'workout').length, 0);
+  /* a paid one is spent from the Ryō */
+  const paid = clone(data); paid.settings.revives[0].price = 3000;
+  assert.equal(E.shop(E.compute(paid, now)).balance, E.shop(C).balance - 3000);
+  /* missed again soon after: it has to wait 90 days and covers three days at most */
+  const R2 = E.reviveInfo(E.compute(data, at('2026-11-19', 11)));
+  if(R2){ assert.equal(R2.free, false); assert.equal(R2.ready, false); assert.equal(R2.next, E.addDays('2026-11-17', 90)); assert.equal(R2.max, 3); }
+});
+
+test('Rest Week: the study streak freezes, workouts still count except on travel days', () => {
+  const V = village({studyStart:START});
+  ['01','02','03','04'].forEach(x => { study(V, '2026-11-' + x, 240); });
+  let C = E.compute(V, at('2026-11-10', 9));
+  const streak = C.study.days['2026-11-04'].streak;
+  V.settings.restWeeks = [{start:'2026-11-05', end:'2026-11-09', exam:'2026-11-04', travel:{start:'2026-11-08', end:'2026-11-08'}}];
+  C = E.compute(V, at('2026-11-10', 9));
+  assert.equal(C.study.streak, streak, 'frozen');
+  assert.equal(C.study.days['2026-11-07'].status, 'exam'); assert.equal(C.study.days['2026-11-07'].resting, true);
+  const st = d => C.days.find(x => x.date === d);
+  assert.equal(st('2026-11-08').status, 'exam'); assert.equal(st('2026-11-08').travel, true); assert.equal(st('2026-11-08').xp, 0);
+  assert.equal(st('2026-11-09').status, 'missed', 'the trip is over, so the workout counts');
+});
+
+test('Rest Week offer: after an exam, within 7 days, once per exam, never before one that is right ahead', () => {
+  const V = village({studyStart:START, exam:{name:'Medicine', date:'2026-11-10'}});
+  const offer = d => E.restOffer(E.compute(V, at(d, 9)));
+  assert.equal(offer('2026-11-10'), null, 'not on the exam day');
+  assert.deepEqual(offer('2026-11-11'), {exam:'2026-11-10', name:'Medicine', from:'2026-11-11', last:'2026-11-17'});
+  assert.ok(offer('2026-11-17')); assert.equal(offer('2026-11-18'), null);
+  V.settings.examWeeks = [{start:'2026-11-05', end:'2026-11-11'}];
+  assert.equal(offer('2026-11-11'), null, 'the exam week is still running');
+  assert.equal(offer('2026-11-12').exam, '2026-11-11');
+  V.settings.restWeeks = [{start:'2026-11-12', end:'2026-11-14', exam:'2026-11-11'}];
+  assert.equal(offer('2026-11-15'), null, 'used');
+});
