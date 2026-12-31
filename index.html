@@ -1797,14 +1797,19 @@ function questClaim(el){
   const s=clone(S()); s.quests=(s.quests && typeof s.quests==='object')?s.quests:{}; s.quests.claimed=Object.assign({}, s.quests.claimed, {[q.key]:lastC.today});
   save('settings', null, s); SFX.play('complete'); FX.leafBurst(); toast(`+${q.ryo} Ryō · ${q.name}`);
 }
-/* the red dot on the Ninja tab: side-quest rewards waiting to be claimed */
+/* the red numbers on the tabs: side-quest rewards (Ninja), cards waiting for an answer (Plan), a backup due (Settings) */
 function navBadges(C){
-  const a=document.querySelector('#tabs a[data-tab="ninja"]'); if(!a) return;
-  let n=0; try{ n=E.sideQuests(C).unclaimed.length; }catch(e){}
-  let b=a.querySelector('.nbadge');
-  if(!n){ if(b) b.remove(); return; }
-  if(!b){ b=document.createElement('span'); b.className='nbadge'; a.appendChild(b); }
-  b.textContent=String(n); b.setAttribute('aria-label', `${n} side-quest ${n===1?'reward':'rewards'} to claim`);
+  const put=(tab, count, label)=>{
+    const a=document.querySelector(`#tabs a[data-tab="${tab}"]`); if(!a) return;
+    let n=0; try{ n=count(); }catch(e){}
+    let b=a.querySelector('.nbadge');
+    if(!n){ if(b) b.remove(); return; }
+    if(!b){ b=document.createElement('span'); b.className='nbadge'; a.appendChild(b); }
+    b.textContent=String(n); b.setAttribute('aria-label', label(n));
+  };
+  put('ninja', ()=>E.sideQuests(C).unclaimed.length, n=>`${n} side-quest ${n===1?'reward':'rewards'} to claim`);
+  put('plan', ()=>planWaiting(C), n=>`${n} ${n===1?'card':'cards'} waiting for an answer`);
+  put('settings', ()=>backupNudge(C)?1:0, ()=>'time for a backup');
 }
 function swapAction(act){
   if(state.readOnly || !lastC) return;
@@ -2041,12 +2046,13 @@ function reviveAction(act){
   toast(`Reanimation Jutsu! ${R.areas.filter(a=>a.ok).map(a=>`${AREA_NAME[a.area]} streak: ${a.area==='workout'?lastC.streak:lastC.study.streak} days`).join(' · ')}`, 5000);
 }
 
-/* Rest Week: days off after an exam. The offer shows on the Mission tab the day after, the rest lives here too */
+/* Rest Week: days off after an exam. It lives in the Plan tab, and the offer shows on top of it the day after */
 const restWeeks = () => (Array.isArray((S()||{}).restWeeks)?S().restWeeks:[]).filter(r=>r && E.isDate(r.start) && E.isDate(r.end));
 const inDates = (v,a,b) => E.isDate(v) && v>=a && v<=b ? v : a;
-function restCard(C, onMission){
+function restCard(C, onNews){
   const today=C.today, cur=restWeeks().find(r=>r.end>=today), O=E.restOffer(C);
-  if(onMission && !cur && (!O || state.readOnly || S().restNo===O.exam)) return '';
+  const waiting=!cur && O && !state.readOnly && S().restNo!==O.exam;
+  if(!!onNews!==!!waiting) return '';   /* the offer sits on top of the Plan tab; otherwise the card is folded among the others */
   let body='', eyebrow='After an exam';
   if(cur){
     const on=cur.start<=today, len=daysBetween(cur.start,cur.end)+1, T=cur.travel;
@@ -2067,8 +2073,8 @@ function restCard(C, onMission){
       <div class="form-grid"><label class="field"><span>Starts</span><input id="rw-start" type="date" min="${O.from}" max="${O.last}" value="${st}"></label></div>
       <div class="chips">${[3,4,5,6,7].map(k=>`<button type="button" class="chip" data-act="rw-len" data-v="${k}" aria-pressed="${n===k}">${k} days</button>`).join('')}</div>
       <button class="btn chakra-btn" data-act="rw-start">${ui.confirm==='rw-start'?'Tap again to confirm':`Start Rest Week · until ${esc(shortDate(addDays(st,n-1)))}`}</button>
-      ${onMission?'<button class="linkbtn" data-act="rw-no">Not this time</button>':''}`;
-  } else body='<p class="muted small">3 to 7 days off studying, with the study streak frozen. Each exam unlocks one, to start within 7 days after it. Set your exam in the countdown above, and the offer appears on the Mission tab the day after.</p>';
+      ${onNews?'<button class="linkbtn" data-act="rw-no">Not this time</button>':''}`;
+  } else body='<p class="muted small">3 to 7 days off studying, with the study streak frozen. Each exam unlocks one, to start within 7 days after it. Set your exam in Settings, and the offer appears here the day after.</p>';
   return `<section class="card" id="rest-card"><div class="section-head"><h2>Rest Week</h2><span class="eyebrow">${eyebrow}</span></div>${body}</section>`;
 }
 function restAction(act, el){
@@ -2078,7 +2084,7 @@ function restAction(act, el){
   const today=C.today, s=clone(S()), list=clone(restWeeks()), i=list.findIndex(r=>r.end>=today), cur=list[i], put=msg=>{ s.restWeeks=list; save('settings', null, s); toast(msg, 4000); };
   if(act==='rw-start' || act==='rw-no'){
     const O=E.restOffer(C); if(!O || cur) return;
-    if(act==='rw-no'){ s.restNo=O.exam; save('settings', null, s); toast('You can still start it in Settings.'); return; }
+    if(act==='rw-no'){ s.restNo=O.exam; save('settings', null, s); toast('You can still start it here, in the Rest Week card.'); return; }
     if(!confirmTap(act)) return;
     const start=inDates(ui.restStart,O.from,O.last), end=addDays(start,clamp(ui.restLen||5,E.REST.min,E.REST.max)-1);
     list.push({start, end, exam:O.exam}); SFX.play('promo'); put(start===today?`Rest Week started. Your study streak is frozen until ${shortDate(end)}.`:`Rest Week set from ${shortDate(start)} to ${shortDate(end)}`); return;
@@ -2727,7 +2733,7 @@ function examCountSettings(C){
   if(!ui.examDraft) ui.examDraft={name:cur?(cur.name||''):'', date:cur?cur.date:''};
   const d=ui.examDraft;
   return `<section class="card" id="exam-count-set"><div class="section-head"><h2>Exam countdown</h2><span class="eyebrow">${X?(X.passed?'Passed':X.days===0?'Today':`${X.days} ${X.days===1?'day':'days'}`):'Not set'}</span></div>
-    <p class="muted small">Name your next exam and its date. The Mission tab then shows the days left and the study hours you have banked since you set it, and the Third Hokage sharpens his study advice in the last two weeks. It changes no rules: for a week with nothing required, use the exam-week pass below.</p>
+    <p class="muted small">Name your next exam and its date. The Mission tab then shows the days left, the Plan tab counts the study hours you bank in the last week, and the Third Hokage sharpens his study advice in the last two weeks. It changes no rules: for a week with nothing required, use the exam-week pass below.</p>
     ${X && !X.passed?`<p class="small" id="exam-banked"><b>${fmtH(X.banked)}</b> of study banked since ${esc(shortDate(X.since))}${X.daysCounted>1?` · ${fmtH(X.banked/X.daysCounted)} a day`:''}</p>`:''}
     ${X && X.passed?`<p class="notice">${esc(X.name)} was on ${esc(longDate(X.date))}. Set your next exam, or clear it.</p>`:''}
     ${state.readOnly?'':`<div class="form-grid"><label class="field"><span>Exam name</span><input id="examc-name" type="text" maxlength="40" placeholder="Finals" data-bind="examDraft.name" value="${esc(d.name)}"></label>
@@ -2809,7 +2815,7 @@ function progressionAction(act){
   } else { save('settings', null, s); SFX.play('tick'); toast(P.changed ? 'Keeping your own settings.' : 'Settings stay as they are.'); }
 }
 function missionView(C){
-  return topbar('', true) + examBanner(C) + ninjaHeader(C) + examCountCard(C) + backupNudge(C) + senseiCard(C) + deloadCard(C) + reviveCard(C) + lateCard(C) + restCard(C, true) + missionCard(C) + progressionCard(C) + studyCard(C) + sleepCard(C);
+  return topbar('', true) + ninjaHeader(C) + senseiCard(C) + missionCard(C) + studyCard(C) + sleepCard(C);
 }
 
 /* --- charts --- */
@@ -3052,6 +3058,14 @@ function ensureDraft(){
   if(ui.draft) return;
   ui.draft = clone(entryDraft(currentEntry()));
 }
+/* everything that needs an answer or is only news lives at the top of the Plan tab, always open; the Mission tab holds
+   nothing but the stage, the sensei and the scrolls. A red number on the Plan tab says how many wait for an answer. */
+const planNews = C => reviveCard(C) + lateCard(C) + restCard(C, true) + deloadCard(C) + progressionCard(C) + examBanner(C) + examCountCard(C);
+function planWaiting(C){
+  if(state.readOnly) return 0;
+  const L=E.lateLog(C);
+  return [reviveCard(C), L && !L.has && !L.blocked && lateCard(C), restCard(C, true), /id="deload-offer"/.test(deloadCard(C)), progressionCard(C)].filter(Boolean).length;
+}
 function planView(C){
   ensureDraft();
   const s=S(), d=ui.draft, e=currentEntry();
@@ -3066,7 +3080,8 @@ function planView(C){
   const mini = (label,key,val,unit) => `<div class="mini"><span>${label}</span><div><button type="button" data-act="plan-num" data-key="${key}" data-d="-1" aria-label="Decrease ${label}">−</button><b>${val}</b><button type="button" data-act="plan-num" data-key="${key}" data-d="1" aria-label="Increase ${label}">+</button></div><span>${unit}</span></div>`;
   const upcoming = e.from>C.today ? `<p class="notice">A plan change starts ${esc(longDate(e.from))}. Today's mission stays as scheduled.</p>` : '';
   const testChecks = C.exIds.map(id=>`<label class="check"><input type="checkbox" data-act="test-ex" data-ex="${id}"${d.test.ex.includes(id)?' checked':''}${state.readOnly?' disabled':''}> ${esc(exName(id))}</label>`).join('');
-  return topbar('Training plan') + `
+  return topbar('Training plan') + `<!--news-->
+  ${restCard(C)}
   <section class="card">
     <div class="section-head"><h2>Weekly schedule</h2></div>
     ${upcoming}
@@ -4308,7 +4323,7 @@ function settingsView(C){
       <button type="button" class="track-play" data-act="mp-play" data-i="${i}" aria-label="${isCur&&Music.playing?'Pause':'Play'} ${esc(t.name)}">${isCur&&Music.playing?ico.pause:ico.play}</button>
       <span><b>${esc(t.name)}</b><small>${t.builtin?'Built-in · original loop':'Your file'}${isCur&&Music.playing?' · playing':''}</small></span>
       <button type="button" class="linkbtn" data-act="${t.builtin?'mp-hide-builtin':'mp-remove'}" data-id="${esc(t.id)}">Remove</button></li>`; }).join('');
-  return topbar('Settings') + `
+  return topbar('Settings') + `<!--news-->
   ${themeCard(C)}
   ${rankMediaCard(C)}
   ${bgCard()}
@@ -4323,7 +4338,6 @@ function settingsView(C){
   ${OPEN?'':notifyCard()}
   ${examCountSettings(C)}
   ${examCard(C)}
-  ${restCard(C)}
   <section class="card">
     <div class="section-head"><h2>Background music</h2><span class="eyebrow">${Music.playing?'Playing':'Stopped'}</span></div>
     ${sw('pref-music-open',prefs.musicOnOpen,'Play when the app opens')}
@@ -4365,7 +4379,7 @@ function problemsBlock(){
     <ul>${l.slice().reverse().map(p=>`<li><time>${esc(shortDate(E.ymd(new Date(p.t))))} ${pad(new Date(p.t).getHours())}:${pad(new Date(p.t).getMinutes())}</time> ${esc(p.m)}${p.n>1?` (×${p.n})`:''}${p.w?` <small>${esc(p.w)}</small>`:''}</li>`).join('')}</ul>
     <div class="btnrow"><button type="button" class="btn small ghost" data-act="problems-copy">Copy for Claude</button><button type="button" class="btn small ghost" data-act="problems-clear">Clear</button></div></details>`;
 }
-/* once a month the Mission tab asks for a backup: the file is the only way back if this phone loses the app's data */
+/* once a month the Settings tab asks for a backup: the file is the only way back if this phone loses the app's data */
 function backupNudge(C){
   if(state.readOnly || !C || C.days.length<14) return '';
   let last=null, snooze=0; try{ last=+localStorage.getItem('leaf-last-backup')||null; snooze=+localStorage.getItem('leaf-backup-snooze')||0; }catch(e){ return ''; }
@@ -4719,6 +4733,8 @@ function render(){
     navBadges(C);
     html = ui.tab==='stats'?statsView(C) : ui.tab==='plan'?planView(C) : ui.tab==='ninja'?ninjaView(C) : ui.tab==='settings'?settingsView(C) : missionView(C);
     if(ui.tab==='plan' || ui.tab==='settings' || ui.tab==='ninja') html=foldCards(html);
+    if(ui.tab==='plan') html=html.replace('<!--news-->', ()=>planNews(C));
+    if(ui.tab==='settings') html=html.replace('<!--news-->', ()=>backupNudge(C));
   }catch(err){
     try{ console.warn('render failed', err); noteProblem('render failed: '+(err && err.message || err), ui.tab); }catch(e){}
     if(appliedTheme==null) applyTheme(0);

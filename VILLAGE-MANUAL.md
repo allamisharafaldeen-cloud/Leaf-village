@@ -7,13 +7,16 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
 ## How it works, in one minute
 - Everything (XP, ranks, streaks, maxes, Ryō, scrolls) is **calculated from your logs**. Nothing is stored as a score, so
   nothing can drift. Past days cannot be edited, with one exception: if you
-  forgot to log **yesterday**, a "Yesterday" card appears on the Mission tab (today only, once in any 7 days).
+  forgot to log **yesterday**, a "Yesterday" card appears on the Plan tab (today only, once in any 7 days).
   You enter the sets and reps you really did; "No, I didn't train" hides it. A day logged late carries a small clock.
 - Data lives on each device (IndexedDB) and syncs through the Cloudflare Worker. Pictures, videos and sounds you add
   stay on the device you added them on.
 - Sync rules: logged sets and study minutes from two devices are always joined. Settings: the latest edit wins,
   except purchases, used scrolls, claimed quests and deload weeks, which are never lost whichever device edits last.
 - Settings → Backup exports everything (except your own pictures/videos) to a .json file. Import restores it.
+
+- The Mission tab holds only the stage, the sensei and the three scrolls. Every card with news or a question sits on top of
+  the Plan tab; a red number on that tab says how many wait for an answer.
 
 ## Training
 - **Groove days**: mini-sets at a % of your max (default 50%), never to failure. Finish the minimum sets to complete.
@@ -27,7 +30,7 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
 - **Rest timer** (Friday test): starts by itself after each test set (3 min by default; 2–5 min chips, +30 s, Skip).
   A bell rings at zero. No timer after the last set.
 - **Plateau → deload week**: if a max at the same weight hasn't beaten the earlier best for 3 Friday tests, Kakashi
-  offers a lighter week on the Mission tab: half the groove sets, a share 15% lower (never under 30%), no Friday
+  offers a lighter week on the Plan tab: half the groove sets, a share 15% lower (never under 30%), no Friday
   test. It starts the next day and lasts 7 days. It still has to be done (it counts like a normal day). At most one
   every 28 days; "Keep pushing" hides that offer. A deload week can't be cancelled.
 - **Goals** (Stats): up to 6, e.g. 20 pull-ups or 10 dips at +20 kg. The date is a straight line through your test
@@ -43,7 +46,7 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
 - **One-time swap**: trade today's mission with tomorrow's, this week only.
 - **On call** (Mission tab, 2 a week, today only): the day counts like an exam day: what you do still earns, nothing
   missed costs XP or breaks a streak, and no scroll is used.
-- **Rest Week** (Mission tab the day after an exam, and Settings): 3 to 7 days with the study streak frozen. Workouts and
+- **Rest Week** (Plan tab; the offer is on top the day after an exam): 3 to 7 days with the study streak frozen. Workouts and
   sleep still count. Each exam (the countdown date, or the last day of an exam-week pass) unlocks one, to start within
   7 days after it; exams less than 10 days apart share one. It never covers past days and can be ended early.
   Travel option: up to 3 days in a row inside it with workouts frozen too, once per Rest Week. No shadow clone race
@@ -132,7 +135,7 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
   calls a covered day missed, even before the app has been opened.
 
 ## Reanimation Jutsu (a broken streak)
-- When a workout or study streak of 3+ days broke in the last 7 days, a "Streak broken" card on the Mission tab shows
+- When a workout or study streak of 3+ days broke in the last 7 days, a "Streak broken" card on the Plan tab shows
   what broke it. The jutsu turns the missed days into frozen days: the streak joins up, the XP they cost comes back,
   they earn nothing. One use covers both streaks, up to 3 missed days each, once in 90 days, for 3,000 Ryō.
   The first use ever is free and covers up to 7 days each. Kept in settings.revives; never lost in a sync.
@@ -147,7 +150,7 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
   stage instead of the built-in figure (or the crest in the friends' copy). PNG with a transparent background is best;
   it is trimmed to the drawing and kept on this device only. Remove brings the built-in figure back.
 - Backup reminder: once 30 days pass since the last backup downloaded on that phone (or none yet, after two weeks of
-  use), a small card on the Mission tab asks for one. Later hides it for a week.
+  use), a small card on the Settings tab asks for one. Later hides it for a week.
 - Launch screens (`splash/`): iOS shows them while the app opens. iOS picks them up when the app is added to the Home
   Screen. Don't delete the old icon to get them: that wipes the pictures, videos, music and photos stored on the
   device.

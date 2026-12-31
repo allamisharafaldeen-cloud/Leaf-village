@@ -476,7 +476,7 @@ test('auto-progression: after the Friday test Kakashi suggests next week\'s sett
   /* this test is about bodyweight maxes: take off the weight the app suggests for maxes this high */
   for(const ex of ['pullups', 'dips']){ const minus = B.page.locator(`[data-act="kg"][data-ex="${ex}"][data-d="-1"]`); for(let k = 0; k < 10 && await minus.count() && await minus.isEnabled(); k++){ await minus.evaluate(b => b.click()); await B.page.waitForTimeout(60); } }
   for(const reps of [14, 12, 26, 24]){ await B.setTime(at('2026-11-13', 17, 5 + 5 * n)); await B.logSet(reps); n++; await until(async () => ((await B.docs())['leaf/main/days/2026-11-13'] || {sets:[]}).sets.length === n, `test set ${n}`); }
-  await B.page.waitForSelector('#prog-card');
+  await B.tab('plan'); await B.page.waitForSelector('#prog-card');
   const card = (await B.page.locator('#prog-card').textContent()).replace(/\s+/g, ' ');
   assert.match(card, /Kakashi · after your test on 13 Nov/); assert.match(card, /A max slipped on the test/); assert.match(card, /Share of your max\s*45% was 50%/); assert.match(card, /Pull-ups, reps a set\s*6 was 8/); assert.match(card, /Dips, reps a set\s*12 was 13/);
   const before = (await B.docs())['leaf/main'];
@@ -497,7 +497,7 @@ test('auto-progression: after the Friday test Kakashi suggests next week\'s sett
   const K = await fresh('friday-keep', {now:at('2026-11-13', 17, 0)});
   await closeScenes(K); n = 0;
   for(const reps of [14, 12, 26, 24]){ await K.setTime(at('2026-11-13', 17, 5 + 5 * n)); await K.logSet(reps); n++; await until(async () => ((await K.docs())['leaf/main/days/2026-11-13'] || {sets:[]}).sets.length === n, `test set ${n}`); }
-  await K.page.locator('[data-act="prog-keep"]').click();
+  await K.tab('plan'); await K.page.locator('[data-act="prog-keep"]').click();
   const k = await until(async () => { const x = (await K.docs())['leaf/main']; return x.progression ? x : null; }, 'kept');
   assert.equal(k.progression.choice, 'kept'); assert.deepEqual(k.scheduleHistory, fixture.settings.scheduleHistory);
   await K.close();
@@ -516,15 +516,17 @@ test('exam countdown: set in Settings, shown on the Mission tab with banked hour
   const s = await until(async () => { const x = (await B.docs())['leaf/main']; return x.exam ? x : null; }, 'the exam to be saved');
   assert.deepEqual(s.exam, {name:'Finals', date:'2026-11-21', since:'2026-11-15'});
   assert.match(await toastText(B), /Finals: 6 days to go/);
-  await B.tab('mission');
+  await B.tab('plan');
   let card = (await B.page.locator('#exam-count').textContent()).replace(/\s+/g, ' ');
   assert.match(card, /6\s*days left/); assert.match(card, /Finals · Saturday 21 November/); assert.match(card, /0m of study banked since 15 Nov/);
   assert.match(card, /An exam-week pass would freeze both streaks/);
+  await B.tab('mission');
   assert.match((await B.page.locator('#exam-pill').textContent()).trim(), /^6\s*days$/, 'the days left also sit under the streaks');
   await openScroll(B, 'study');
   assert.match(await B.page.locator('.mscroll.study .hokage-line').textContent(), /Finals/);
   await B.setTime(T0 + min(5));
   await B.page.locator('.mscroll.study [data-act="st-add"][data-min="60"]').click();
+  await B.tab('plan');
   await until(async () => /1h of study banked/.test(await B.page.locator('#exam-count').textContent()), 'the banked hours to grow');
   /* changing the date keeps the hours already banked; clearing removes the card */
   await B.tab('settings');
@@ -619,7 +621,7 @@ test('plateau: three flat Friday tests bring Kakashi\'s deload offer; the deload
   const setTop = (d, top) => { const ps = f.days[d].sets.filter(s => s.ex === 'pullups'), was = Math.max(...ps.map(s => s.reps)); ps.forEach(s => { s.reps = s.reps === was ? top : top - 2; }); };
   setTop('2026-10-16', 15); setTop('2026-10-23', 14); setTop('2026-10-30', 15); setTop('2026-11-06', 13);
   const B = await fresh('plateau', {file:tmpFile('plateau.json', f)});
-  await B.tab('mission');
+  await B.tab('plan');
   const offer = B.page.locator('#deload-offer');
   assert.equal(await offer.count(), 1, 'Kakashi offers a deload week');
   assert.match((await offer.textContent()).replace(/\s+/g, ' '), /Your pull-ups max hasn't moved in three tests \(14, 15, 13; best before 15\)/);
@@ -642,7 +644,7 @@ test('plateau: three flat Friday tests bring Kakashi\'s deload offer; the deload
   await B.close();
   /* Keep pushing hides the offer for that plateau */
   const K = await fresh('plateau-keep', {file:tmpFile('plateau.json', f)});
-  await K.tab('mission');
+  await K.tab('plan');
   await K.page.locator('#deload-offer [data-act="deload-no"]').click();
   await until(async () => (await K.page.locator('#deload-offer').count()) === 0, 'the offer to close');
   assert.equal((await K.docs())['leaf/main'].deloads, undefined, 'nothing is saved to the plan');
@@ -977,7 +979,7 @@ test('iPad screenshots of every tab, landscape and portrait (looked at by hand)'
 
 test('a forgotten yesterday: one card, two taps, the set is saved on yesterday and marked late, and can be removed', async () => {
   const d = await fresh('late', {now:at('2026-11-17', 11)});
-  await closeScenes(d); await d.tab('mission');
+  await closeScenes(d); await d.tab('plan');
   const card = d.page.locator('#late-card');
   await card.locator('[data-act="late-min"]').click();
   await card.locator('[data-act="late-min"]').click();
@@ -998,9 +1000,11 @@ test('streak broken after an exam: the Reanimation Jutsu brings both streaks bac
   f.settings.exam = {name:'Medicine', date:D('13'), since:D('01')};
   delete f.days[D('15')]; delete f.study[D('15')]; delete f.study[D('14')];
   const B = await fresh('revive', {file:tmpFile('revive.json', f), now:at('2026-11-16', 9)});
-  await B.tab('mission'); await calm(B);
+  await calm(B); await B.tab('plan'); await calm(B);
   const card = B.page.locator('#revive-card');
   assert.match(await card.textContent(), /Streak broken/); assert.match(await card.textContent(), /Workout/); assert.match(await card.textContent(), /free, the first time/);
+  const badge = B.page.locator('#tabs a[data-tab="plan"] .nbadge');
+  assert.equal(await badge.textContent(), '3', 'streak, yesterday and Rest Week wait');
   mkdirSync(TMP + 'shots', {recursive:true});
   await B.page.setViewportSize({width:402, height:874}); await calm(B);
   await card.screenshot({path:TMP + 'shots/revive.png'});
@@ -1014,14 +1018,17 @@ test('streak broken after an exam: the Reanimation Jutsu brings both streaks bac
   /* Rest Week from today, with a one-day trip */
   await B.page.locator('#rest-card [data-act="rw-len"][data-v="4"]').click();
   const st = B.page.locator('[data-act="rw-start"]'); await st.click(); await st.click();
-  await until(async () => ((await B.docs())['leaf/main'].restWeeks || []).length, 'the rest week');
+  await until(async () => ((await B.docs())['leaf/main'].restWeeks || []).length, 'the rest week'); await B.unfold();
   await B.page.locator('#rest-card [data-act="rw-tlen"][data-v="1"]').click();
   await B.page.locator('#rest-card').screenshot({path:TMP + 'shots/rest-on.png'});
   const tr = B.page.locator('[data-act="rw-travel"]'); await tr.click(); await tr.click();
   const s2 = await until(async () => { const x = (await B.docs())['leaf/main']; return x.restWeeks[0].travel ? x : null; }, 'the trip');
   assert.deepEqual(s2.restWeeks, [{start:D('16'), end:D('19'), exam:D('13'), travel:{start:D('16'), end:D('16')}}]);
-  await B.page.screenshot({path:TMP + 'shots/mission.png', fullPage:true});
-  await B.tab('settings'); assert.equal(await B.page.locator('#rest-card').count(), 1);
+  assert.equal(await badge.textContent(), '1', 'only yesterday is left');
+  await B.page.screenshot({path:TMP + 'shots/plan.png', fullPage:true});
+  /* the Mission tab holds nothing but the stage, the sensei and the scrolls */
+  await B.tab('mission'); assert.equal(await B.page.locator('#view .card').count(), 0); assert.equal(await B.page.locator('#view .mscroll').count(), 3);
+  await sleep(3500); await B.page.screenshot({path:TMP + 'shots/mission.png', fullPage:true});
   /* the Yesterday card, for someone who really trained */
   await B.close(); noErrors();
 });
@@ -1029,7 +1036,7 @@ test('streak broken after an exam: the Reanimation Jutsu brings both streaks bac
 test('the Yesterday card takes the sets really done, says what it saved, and "No" hides it', async () => {
   const f = clone(fixture), y = '2026-11-15'; delete f.days[y];
   const B = await fresh('late', {file:tmpFile('late.json', f), now:at('2026-11-16', 9)});
-  await B.tab('mission'); await calm(B);
+  await calm(B); await B.tab('plan'); await calm(B);
   const plus = B.page.locator('#late-card [data-act="step"][data-key^="late-n-"][data-d="1"]').first(); await plus.click();
   const add = B.page.locator('[data-act="late-min"]'); await add.click(); await add.click();
   const day = await until(async () => (await B.docs())['leaf/main/days/' + y], 'yesterday');
@@ -1039,7 +1046,7 @@ test('the Yesterday card takes the sets really done, says what it saved, and "No
   assert.ok(await B.page.locator('.late-tag').count() >= 1);
   await B.close();
   const N = await fresh('late-no', {file:tmpFile('late.json', f), now:at('2026-11-16', 9)});
-  await N.tab('mission'); await calm(N);
+  await calm(N); await N.tab('plan'); await calm(N);
   await N.page.locator('[data-act="late-no"]').click();
   await until(async () => !(await N.page.locator('#late-card').count()), 'the card to go');
   await N.close(); noErrors();
