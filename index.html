@@ -90,6 +90,8 @@ body{
 .bgfx canvas{position:absolute; inset:0; width:100%; height:100%; opacity:.85}
 .bgphoto{position:absolute; inset:0; background-size:cover; background-position:center; background-repeat:no-repeat; opacity:0; transition:opacity .5s ease}
 .bgphoto.on{opacity:1}
+.bglive{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .6s ease, object-position .7s cubic-bezier(.3,.7,.3,1)}
+.bglive.on{opacity:1}
 .bgveil{position:absolute; inset:0; background:var(--paper); opacity:0; transition:opacity .5s ease}
 body.has-bg .topbar{background:var(--card); border:2px solid var(--panel); box-shadow:3px 3px 0 var(--panel); border-radius:12px; padding:8px 14px}
 body.has-bg .xpbar{background:var(--card); border:2px solid var(--panel); box-shadow:3px 3px 0 var(--panel); border-radius:12px; padding:10px 12px}
@@ -1109,7 +1111,7 @@ body.has-bg .jutsu li{background:var(--paper-glass)}
 </head>
 <body>
 
-<div class="bgfx" aria-hidden="true"><div class="bgphoto" id="bgA"></div><div class="bgphoto" id="bgB"></div><div class="bgveil" id="bgveil"></div><canvas id="ambient"></canvas></div>
+<div class="bgfx" aria-hidden="true"><div class="bgphoto" id="bgA"></div><div class="bgphoto" id="bgB"></div><video class="bglive" id="bgLive" muted loop playsinline disablepictureinpicture disableremoteplayback tabindex="-1"></video><div class="bgveil" id="bgveil"></div><canvas id="ambient"></canvas></div>
 <canvas id="fxtop" class="fxtop" aria-hidden="true"></canvas>
 <div id="stamp" class="stamp" hidden aria-hidden="true"></div>
 <div id="flash" class="flash" aria-hidden="true"></div>
@@ -1185,7 +1187,7 @@ const RANK_LOOK = {
   'genin':        {color:'#3e9150', focus:'58% 22%', walls:['wp-genin-1','wp-genin-2','wp-genin-3','wp-genin-4','wp-genin-5']},
   'chunin':       {color:'#2a8c80', walls:['wp-chunin-1','wp-chunin-2','wp-chunin-3','wp-chunin-4','wp-chunin-5']},
   'special-jonin':{color:'#3a72b8'},
-  'jonin':        {color:'#5157b8', focus:'50% 30%'},
+  'jonin':        {color:'#5157b8', focus:'50% 30%', live:{id:'live-jonin', pan:[60,3,32,97,76]}},
   'anbu':         {color:'#6b7a88', walls:['wp-sealed-shrine']},
   'akatsuki':     {color:'#b3262e', walls:['wp-rain','wp-akatsuki']},
   'sannin':       {color:'#8550b3'},
@@ -1196,6 +1198,9 @@ const RANK_LOOK = {
   'kage':         {color:'#c0393e', walls:['wp-iron','wp-valley','wp-sand','wp-rock','wp-valley-tall']},
   'hokage':       {color:'#e8620f', walls:['wp-konoha-dusk','wp-konoha-monument']}
 };
+/* live: one wide moving background for the whole rank (media/<id>.mp4, a silent loop, over its still media/<id>.jpg).
+   pan = which part of it each tab shows, 0 (left edge) to 100 (right edge): Mission, Stats, Plan, Ninja, Settings.
+   The videos are kept across app updates, so a changed video needs a new file name. */
 /* Rank-up cinematics: each plays once, at the moment that rank is earned (and again from its card in the Ninja tab).
    They live in their own cache so app updates don't download them again. */
 const CINE = OPEN ? {} : {'chunin':'media/cine-chunin-v2.mp4','special-jonin':'media/cine-special-jonin.mp4'};
@@ -3489,7 +3494,7 @@ function jutsuAction(act, el){
 }
 
 /* --- story arcs: each month is a chapter --- */
-const wallOf = i => { const r=RANKS[i]; return (r.walls && r.walls.length) ? `media/${r.walls[0]}.jpg` : r.scene; };
+const wallOf = i => { const r=RANKS[i]; if(r.live) return `media/${r.live.id}.jpg`; return (r.walls && r.walls.length) ? `media/${r.walls[0]}.jpg` : r.scene; };
 /* ---------- the Hokage Book ---------- */
 const BOOK_WORDS = {
   'academy':['hiruzen','Every Hokage was once a student at a desk, with a pull-up bar he could barely hang from. You chose to start. Most never do.'],
@@ -4158,24 +4163,42 @@ function rankWall(){
   if(prefs.rankWalls===false || !lastC) return null;
   const i = appliedTheme==null ? lastC.peak : appliedTheme, r=RANKS[i]; if(!r) return null;
   const own=deviceWalls(r.id), set = own.length ? own : (r.walls||[]).map(f=>({id:'rank-'+f, url:'media/'+f+'.jpg'}));
-  if(!set.length) return null;
   const tabIdx = Math.max(0, ['mission','stats','plan','ninja','settings'].indexOf(ui.tab));
+  if(!own.length && r.live) return {id:r.live.id, name:r.name+' wallpaper', url:`media/${r.live.id}.jpg`, rank:true, video:`media/${r.live.id}.mp4`, pan:r.live.pan[tabIdx]};
+  if(!set.length) return null;
   /* a full set of five = one fixed picture per tab; a smaller set rotates daily until the rest arrive */
   const n = set.length>=5 ? tabIdx : Math.abs(daysBetween('2026-01-01', lastC.today)) + tabIdx;
   const f = set[n % set.length];
   return {id:f.id, name:r.name+' wallpaper', url:f.url, rank:true};
 }
 function bgShow(slot){ return rankWall() || bgRec(slot); }
+/* the moving background: plays over its own still, which is what shows while it loads, when movement is switched off,
+   and when the phone refuses to play it (Low Power Mode) */
+let bgLiveRec=null;
+function liveSync(){
+  const v=document.getElementById('bgLive'), rec=bgLiveRec, want=rec && prefs.ambient && !fxSubtle() ? rec.video : null;
+  if(!want){ v.classList.remove('on'); if(v.getAttribute('src')){ v.pause(); v.removeAttribute('src'); v.load(); } return; }
+  v.style.objectPosition=`${rec.pan}% center`;
+  if(v.getAttribute('src')!==want){ v.classList.remove('on'); v.muted=true; v.src=want; }
+  if(document.hidden) v.pause(); else if(v.paused){ const p=v.play(); if(p) p.catch(()=>{}); }
+}
+(()=>{ const v=document.getElementById('bgLive');
+  v.addEventListener('playing', ()=>{ if(v.getAttribute('src')) v.classList.add('on'); });
+  v.addEventListener('error', ()=>v.classList.remove('on'));
+  document.addEventListener('visibilitychange', liveSync);
+  if(window.matchMedia){ const m=matchMedia('(prefers-reduced-motion: reduce)'); if(m.addEventListener) m.addEventListener('change', liveSync); }
+})();
 function applyBg(){
-  const slot=bgSlotNow(), rec=bgShow(slot), focus=rec&&rec.rank ? 'center' : ((prefs.bgFocus||{})[slot]||'center');
+  const slot=bgSlotNow(), rec=bgShow(slot), focus=rec&&rec.video ? rec.pan+'% center' : rec&&rec.rank ? 'center' : ((prefs.bgFocus||{})[slot]||'center');
   const key = rec ? `${slot}|${rec.id}|${focus}` : 'none';
   if(key!==bgShown){
     bgShown=key;
     const front=document.getElementById(bgFront), backId=bgFront==='bgA'?'bgB':'bgA', back=document.getElementById(backId);
-    if(rec){ back.style.backgroundImage=`url("${rec.url}")`; back.style.backgroundPosition=FOCUS_POS[focus]||'center'; back.classList.add('on'); front.classList.remove('on'); bgFront=backId; }
+    if(rec){ back.style.backgroundImage=`url("${rec.url}")`; back.style.backgroundPosition=rec.video ? focus : FOCUS_POS[focus]||'center'; back.classList.add('on'); front.classList.remove('on'); bgFront=backId; }
     else { front.classList.remove('on'); back.classList.remove('on'); }
     document.body.classList.toggle('has-bg', !!rec);
   }
+  bgLiveRec = rec && rec.video ? rec : null; liveSync();
   document.body.classList.toggle('cards-glass', prefs.cards==='glass');
   document.body.classList.toggle('cards-clear', prefs.cards==='clear');
   const v=document.getElementById('bgveil');
@@ -4216,9 +4239,9 @@ function rankMediaCard(C){
   const rm=rankMedia(), busy=ui.uploading||{};
   const row=(key, name, face, color, withWalls)=>{
     const walls=withWalls?deviceWalls(key):[], cine=devUrl(rm.cine[key]), open=ui.rmOpen===key, built=CINE[key];
-    const bw=withWalls?((RANKS.find(x=>x.id===key)||{}).walls||[]).length:0;
+    const rk=withWalls?RANKS.find(x=>x.id===key)||{}:{}, bw=(rk.walls||[]).length;
     const ch=withWalls?rankChar(key):null;
-    const sum=[withWalls&&ch?'your character':'', withWalls?(walls.length?`${walls.length}/5 your wallpapers`:bw?'built-in wallpapers':'no wallpapers'):'', cine?'your scene':built?'built-in scene':'no scene'].filter(Boolean).join(' · ');
+    const sum=[withWalls&&ch?'your character':'', withWalls?(walls.length?`${walls.length}/5 your wallpapers`:rk.live?'built-in moving background':bw?'built-in wallpapers':'no wallpapers'):'', cine?'your scene':built?'built-in scene':'no scene'].filter(Boolean).join(' · ');
     return `<li class="rm-row${open?' open':''}" style="--rk:${color}">
       <button type="button" class="rm-head" data-act="rm-open" data-rk="${key}" aria-expanded="${open}"><img src="${ch?ch.url:face}" alt="" loading="lazy"${ch?' style="object-position:50% 6%"':''}><span><b>${esc(name)}</b><small>${sum}</small></span><span class="rm-chev" aria-hidden="true">${open?'▴':'▾'}</span></button>
       ${open?`<div class="rm-body">
@@ -4845,9 +4868,9 @@ function sceneSeen(key){ try{ return localStorage.getItem('leaf-scene-'+key)==='
 function markScene(key){ try{ localStorage.setItem('leaf-scene-'+key,'1'); }catch(e){} }
 function prefetchCine(C){
   try{
-    const nx=RANKS[C.peak+1], cur=RANKS[C.peak], list=[nx&&CINE[nx.id], cur&&CINE[cur.id]].filter(Boolean);
+    const nx=RANKS[C.peak+1], cur=RANKS[C.peak], live=r=>r&&r.live&&`media/${r.live.id}.mp4`, list=[nx&&CINE[nx.id], cur&&CINE[cur.id], live(nx), live(cur)].filter(Boolean);
     if(!('caches' in window)) return;
-    if(!prefetchCine.swept){ prefetchCine.swept=1; const keep=new Set(Object.values(CINE).map(u=>new URL(u, location.href).pathname));
+    if(!prefetchCine.swept){ prefetchCine.swept=1; const keep=new Set([...Object.values(CINE), ...RANKS.map(live).filter(Boolean)].map(u=>new URL(u, location.href).pathname));
       caches.open(CINE_CACHE).then(c=>c.keys().then(ks=>ks.forEach(r=>{ if(!keep.has(new URL(r.url).pathname)) c.delete(r); }))).catch(()=>{}); }
     if(!list.length || navigator.onLine===false) return;
     list.forEach(u=>{ const abs=new URL(u, location.href).href; if((prefetchCine.done||(prefetchCine.done={}))[abs]) return; prefetchCine.done[abs]=1;

@@ -307,11 +307,28 @@ test('rank wallpapers: every tab shows a picture from the active rank\'s set, an
     seen.push(url);
   }
   assert.equal(new Set(seen).size, 5, 'a full set of five gives each tab its own picture');
+  /* Jonin has one wide moving background: every tab shows another part of the same scene */
+  await A.tab('settings');
+  await A.page.locator('.themes button.theme-sw', {hasText:/^Jonin$/}).click();
+  const live = () => A.page.evaluate(() => { const v = document.getElementById('bgLive'), el = document.querySelector('.bgphoto.on'); return {src:v.getAttribute('src'), pos:v.style.objectPosition, still:el ? el.style.backgroundImage : ''}; });
+  const parts = new Set();
+  for(const t of ['mission', 'stats', 'plan', 'ninja', 'settings']){
+    await A.tab(t);
+    const l = await until(async () => { const x = await live(); return x.src && /live-jonin\.jpg/.test(x.still) ? x : null; }, `${t} moving background`);
+    assert.equal(l.src, 'media/live-jonin.mp4'); parts.add(l.pos);
+  }
+  assert.equal(parts.size, 5, 'each tab shows its own part');
+  assert.equal(await A.page.evaluate(() => fetch('media/live-jonin.mp4').then(r => r.ok && /video/.test(r.headers.get('content-type')))), true);
+  await A.page.locator('[data-act="pref-ambient"]').click();
+  await until(async () => { const x = await live(); return !x.src && /live-jonin\.jpg/.test(x.still); }, 'only the still with Moving background off');
+  await A.page.locator('[data-act="pref-ambient"]').click();
+  await until(async () => (await live()).src, 'moving again');
   /* back to the current rank (ANBU has one picture so far: every tab uses it) */
   await A.tab('settings');
   await A.page.locator('.themes button.theme-sw', {hasText:'ANBU'}).click();
   await until(async () => (await A.docs())['leaf/main'].themeRankId === undefined, 'the theme to go back to the current rank');
   for(const t of ['mission', 'ninja']){ await A.tab(t); await until(() => A.page.evaluate(() => { const el = document.querySelector('.bgphoto.on'); return !!el && /wp-sealed-shrine/.test(el.style.backgroundImage); }), `${t} ANBU wallpaper`); }
+  assert.equal((await live()).src, null, 'the Jonin video is gone at another rank');
   /* the switch turns them off */
   await A.tab('settings');
   await A.page.locator('[data-act="rank-walls"]').click();

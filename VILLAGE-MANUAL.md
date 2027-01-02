@@ -147,6 +147,10 @@ and the sync server (Cloudflare Worker, via GitHub Actions).
 
 ## Settings worth knowing
 - Rank wallpapers and scenes: up to 5 pictures + 1 video per rank (and a scene per bought form). On this device only.
+- Moving backgrounds: a rank can have one wide looping video made by Sharaf (`live` in RANK_LOOK, index.html; files
+  `media/live-<rank>.mp4` and its still `.jpg`). Each tab shows another part of it (`pan`). So far: Jonin. His own wallpapers
+  for the rank replace it. Only the still shows with "Moving background" off, Effects on Subtle, or Reduce Motion on.
+  A changed video needs a new file name (phones keep the videos across updates).
 - Tab backgrounds, sound effects, music, notifications, exam weeks, sleep goal.
 - Stage card: the exam countdown is a pill under the streak
   pills (days only, the exam's name on long-press/hover). The full countdown card with the banked hours appears in the
